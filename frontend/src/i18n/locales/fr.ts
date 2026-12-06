@@ -117,6 +117,10 @@ export default {
     demote: "rétrograder en utilisateur simple",
     cannotDeleteSelf: "Vous ne pouvez pas supprimer votre propre compte",
     cannotChangeSelf: "Vous ne pouvez pas modifier votre propre rôle",
+    resetPassword: "Réinitialiser le mot de passe",
+    resetPasswordTitle: "Nouveau mot de passe pour {{name}}",
+    newPassword: "Nouveau mot de passe",
+    resetPasswordError: "Impossible de réinitialiser le mot de passe",
   },
 
   adminExams: {

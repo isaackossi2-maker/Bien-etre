@@ -19,6 +19,10 @@ export default function AdminUsers() {
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState<RoleFilter>("ALL");
+  const [resetPasswordUser, setResetPasswordUser] = useState<User | null>(null);
+  const [resetPasswordInput, setResetPasswordInput] = useState("");
+  const [resetPasswordSaving, setResetPasswordSaving] = useState(false);
+  const [resetPasswordError, setResetPasswordError] = useState<string | null>(null);
 
   function load() {
     api.get<User[]>("/users").then((res) => setUsers(res.data));
@@ -56,6 +60,34 @@ export default function AdminUsers() {
     if (!confirm(t("adminUsers.confirmRoleChange", { verb, name: u.name }))) return;
     await api.put(`/users/${u.id}`, { role: newRole });
     load();
+  }
+
+  function startResetPassword(u: User) {
+    setResetPasswordUser(u);
+    setResetPasswordInput("");
+    setResetPasswordError(null);
+  }
+
+  function cancelResetPassword() {
+    setResetPasswordUser(null);
+    setResetPasswordInput("");
+    setResetPasswordError(null);
+  }
+
+  async function confirmResetPassword(e: FormEvent) {
+    e.preventDefault();
+    if (!resetPasswordUser) return;
+    setResetPasswordSaving(true);
+    setResetPasswordError(null);
+    try {
+      await api.put(`/users/${resetPasswordUser.id}`, { password: resetPasswordInput });
+      setResetPasswordUser(null);
+      setResetPasswordInput("");
+    } catch (err: any) {
+      setResetPasswordError(err.response?.data?.message ?? t("adminUsers.resetPasswordError"));
+    } finally {
+      setResetPasswordSaving(false);
+    }
   }
 
   const filteredUsers = useMemo(
@@ -157,6 +189,9 @@ export default function AdminUsers() {
                 </td>
                 <td>{u.createdAt ? formatDate(u.createdAt, i18n.language) : t("common.none")}</td>
                 <td className="list-actions">
+                  <button className="btn btn-outline" onClick={() => startResetPassword(u)}>
+                    {t("adminUsers.resetPassword")}
+                  </button>
                   <button
                     className="btn btn-danger"
                     onClick={() => handleDelete(u.id)}
@@ -171,6 +206,45 @@ export default function AdminUsers() {
           })}
         </tbody>
       </table>
+      )}
+
+      {resetPasswordUser && (
+        <div
+          style={{
+            position: "fixed",
+            inset: 0,
+            background: "var(--overlay-bg)",
+            zIndex: 3000,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: 16,
+          }}
+        >
+          <form className="card form-grid" style={{ width: "min(360px, 100%)" }} onSubmit={confirmResetPassword}>
+            <h3 style={{ margin: 0 }}>{t("adminUsers.resetPasswordTitle", { name: resetPasswordUser.name })}</h3>
+            <label>
+              {t("adminUsers.newPassword")}
+              <input
+                type="password"
+                autoFocus
+                value={resetPasswordInput}
+                onChange={(e) => setResetPasswordInput(e.target.value)}
+                required
+                minLength={6}
+              />
+            </label>
+            {resetPasswordError && <span className="error-text">{resetPasswordError}</span>}
+            <div className="list-actions">
+              <button className="btn btn-primary" type="submit" disabled={resetPasswordSaving}>
+                {resetPasswordSaving ? t("common.saving") : t("common.save")}
+              </button>
+              <button className="btn btn-outline" type="button" onClick={cancelResetPassword} disabled={resetPasswordSaving}>
+                {t("common.cancel")}
+              </button>
+            </div>
+          </form>
+        </div>
       )}
     </div>
   );

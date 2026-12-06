@@ -117,6 +117,10 @@ export default {
     demote: "demote to regular user",
     cannotDeleteSelf: "You cannot delete your own account",
     cannotChangeSelf: "You cannot change your own role",
+    resetPassword: "Reset password",
+    resetPasswordTitle: "New password for {{name}}",
+    newPassword: "New password",
+    resetPasswordError: "Unable to reset the password",
   },
 
   adminExams: {
