@@ -257,26 +257,16 @@ button {
 .main-content {
   flex: 1;
   min-width: 0;
-  /* Marge du haut relevée pour laisser la place au raccourci thème/langue
-     (position fixe, coin supérieur droit) sans qu'il chevauche le bouton
+  /* Marge du haut pour laisser la place au raccourci thème/langue (position
+     fixe, coin supérieur droit, ~40px de haut) sans qu'il chevauche le bouton
      d'action du page-header. */
-  padding: 96px 40px 40px;
+  padding: 72px 40px 40px;
   overflow-y: auto;
 }
 
 .main-content > * {
   max-width: 1300px;
   margin-inline: auto;
-}
-
-@media (min-width: 861px) {
-  .main-content {
-    background: linear-gradient(
-      var(--bg) 75px,
-      var(--border) 75px 76px,
-      var(--bg) 76px
-    );
-  }
 }
 
 .page-header {
@@ -488,6 +478,35 @@ select:focus-visible {
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
+}
+
+.row-menu {
+  position: relative;
+  display: inline-block;
+}
+
+.row-menu-panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 10px;
+  box-shadow: var(--card-shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 200px;
+  z-index: 20;
+}
+
+.row-menu-panel > * {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  text-align: center;
 }
 
 .inline-form {

@@ -1,4 +1,5 @@
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { api } from "../../api/client";
@@ -46,8 +47,52 @@ export default function AdminExams() {
   const [exitPasswordInput, setExitPasswordInput] = useState("");
   const [clearExitPassword, setClearExitPassword] = useState(false);
   const [editingHasExitPassword, setEditingHasExitPassword] = useState(false);
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  const [menuAnchor, setMenuAnchor] = useState<{ rectTop: number; right: number } | null>(null);
+  const [menuTop, setMenuTop] = useState<number | null>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const examTitles = useTranslatedTexts(exams.map((e) => e.title));
   const examDescriptions = useTranslatedTexts(exams.map((e) => e.description));
+
+  useEffect(() => {
+    function onClickOutside(e: MouseEvent) {
+      if (!(e.target as HTMLElement).closest(".row-menu, .row-menu-panel")) setOpenMenuId(null);
+    }
+    document.addEventListener("mousedown", onClickOutside);
+    return () => document.removeEventListener("mousedown", onClickOutside);
+  }, []);
+
+  useEffect(() => {
+    if (!openMenuId) return;
+    function onScroll() {
+      setOpenMenuId(null);
+    }
+    window.addEventListener("scroll", onScroll, true);
+    return () => window.removeEventListener("scroll", onScroll, true);
+  }, [openMenuId]);
+
+  // Le menu s'ouvre vers le haut : sa hauteur dépend du contenu (traductions,
+  // retours à la ligne...), donc on la mesure après le premier rendu plutôt que
+  // de la deviner, et on la limite pour qu'elle ne parte jamais au-dessus de
+  // l'écran (ce qui la rendrait invisible sans aucune erreur visible).
+  useLayoutEffect(() => {
+    if (openMenuId && menuAnchor && panelRef.current) {
+      const height = panelRef.current.offsetHeight;
+      setMenuTop(Math.max(8, menuAnchor.rectTop - height - 6));
+    } else {
+      setMenuTop(null);
+    }
+  }, [openMenuId, menuAnchor]);
+
+  function toggleMenu(id: string, e: React.MouseEvent<HTMLButtonElement>) {
+    if (openMenuId === id) {
+      setOpenMenuId(null);
+      return;
+    }
+    const rect = e.currentTarget.getBoundingClientRect();
+    setMenuAnchor({ rectTop: rect.top, right: window.innerWidth - rect.right });
+    setOpenMenuId(id);
+  }
 
   function startCreate() {
     setEditingId(null);
@@ -391,18 +436,61 @@ export default function AdminExams() {
                   )}
                 </td>
                 <td className="list-actions">
-                  <Link className="btn btn-primary" to={`/admin/exams/${ex.id}/questions`}>
-                    {t("adminExams.manageQuestions")}
-                  </Link>
-                  <button className="btn btn-outline" onClick={() => startEdit(ex)}>
-                    {t("common.edit")}
-                  </button>
-                  <button className="btn btn-outline" onClick={() => toggleActive(ex)}>
-                    {ex.isActive ? t("adminExams.makeInaccessible") : t("adminExams.makeAccessible")}
-                  </button>
-                  <button className="btn btn-danger" onClick={() => handleDelete(ex.id)}>
-                    {t("common.delete")}
-                  </button>
+                  <div className="row-menu">
+                    <button type="button" className="btn btn-outline" onClick={(e) => toggleMenu(ex.id, e)}>
+                      {t("adminExams.manage")} ▾
+                    </button>
+                    {openMenuId === ex.id &&
+                      menuAnchor &&
+                      createPortal(
+                        <div
+                          ref={panelRef}
+                          className="row-menu-panel"
+                          style={{
+                            position: "fixed",
+                            top: menuTop ?? 0,
+                            right: menuAnchor.right,
+                            visibility: menuTop === null ? "hidden" : "visible",
+                          }}
+                        >
+                          <Link
+                            className="btn btn-primary"
+                            to={`/admin/exams/${ex.id}/questions`}
+                            onClick={() => setOpenMenuId(null)}
+                          >
+                            {t("adminExams.manageQuestions")}
+                          </Link>
+                          <button
+                            className="btn btn-outline"
+                            onClick={() => {
+                              setOpenMenuId(null);
+                              startEdit(ex);
+                            }}
+                          >
+                            {t("common.edit")}
+                          </button>
+                          <button
+                            className="btn btn-outline"
+                            onClick={() => {
+                              setOpenMenuId(null);
+                              toggleActive(ex);
+                            }}
+                          >
+                            {ex.isActive ? t("adminExams.makeInaccessible") : t("adminExams.makeAccessible")}
+                          </button>
+                          <button
+                            className="btn btn-danger"
+                            onClick={() => {
+                              setOpenMenuId(null);
+                              handleDelete(ex.id);
+                            }}
+                          >
+                            {t("common.delete")}
+                          </button>
+                        </div>,
+                        document.body
+                      )}
+                  </div>
                 </td>
               </tr>
             ))}

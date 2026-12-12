@@ -138,6 +138,7 @@ export default {
     status: "Status",
     accessible: "Accessible",
     inaccessible: "Inaccessible",
+    manage: "Manage",
     manageQuestions: "Manage questions",
     makeInaccessible: "Make inaccessible",
     makeAccessible: "Make accessible",

@@ -77,8 +77,18 @@ export default function PostFeed({ canPublish }: { canPublish: boolean }) {
                   // le texte doit rester sombre même en thème sombre, sinon il devient illisible.
                   // "color" fixe le texte hérité par défaut (contenu, nom d'auteur...) ; les
                   // variables couvrent les éléments qui référencent explicitement var(--text...).
+                  // "--surface"/"--border" sont aussi fixés : sinon en thème sombre, les champs et
+                  // boutons (qui utilisent var(--surface) comme fond) restaient sombres alors que
+                  // leur texte devenait sombre lui aussi -> texte invisible sur fond sombre.
                   ...(p.background
-                    ? { color: "#1c2130", "--text": "#1c2130", "--text-muted": "#5b6272" }
+                    ? {
+                        color: "#1c2130",
+                        "--text": "#1c2130",
+                        "--text-muted": "#5b6272",
+                        "--surface": "#ffffff",
+                        "--surface-muted": "#f3f1e4",
+                        "--border": "#d8dbe3",
+                      }
                     : {}),
                 } as React.CSSProperties
               }
