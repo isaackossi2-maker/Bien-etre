@@ -23,14 +23,20 @@ export default function CallOverlay() {
 
   useRingtone(status === "incoming");
 
+  // La caméra est acquise dès l'état "connecting", mais la balise <video> de l'aperçu local
+  // n'est montée que plus bas, une fois l'appel "active" (showVideo) : sans "showVideo" en
+  // dépendance, cet effet ne se redéclenche pas quand la balise apparaît après coup, et le flux
+  // ne lui est jamais attaché (vignette noire alors que la caméra est bien active).
+  const showVideo = isVideo && status === "active";
+
   useEffect(() => {
     if (localVideoRef.current) localVideoRef.current.srcObject = localStream;
-  }, [localStream]);
+  }, [localStream, showVideo]);
 
   useEffect(() => {
     if (remoteVideoRef.current) remoteVideoRef.current.srcObject = remoteStream;
     if (remoteAudioRef.current) remoteAudioRef.current.srcObject = remoteStream;
-  }, [remoteStream]);
+  }, [remoteStream, showVideo]);
 
   useEffect(() => {
     if (error) {
@@ -132,8 +138,6 @@ export default function CallOverlay() {
   // outgoing, connecting, active
   const statusLabel =
     status === "outgoing" ? t("callOverlay.ongoing") : status === "connecting" ? t("callOverlay.connecting") : formatDuration(duration);
-
-  const showVideo = isVideo && status === "active";
 
   return (
     <div style={overlayBase}>
