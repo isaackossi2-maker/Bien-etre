@@ -1,0 +1,90 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Définis POSTGRES_PASSWORD dans .env}
+      POSTGRES_DB: appdb
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app -d appdb"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://app:${POSTGRES_PASSWORD:?Définis POSTGRES_PASSWORD dans .env}@db:5432/appdb?schema=public
+      # Secret stable (contrairement au dev local) : les sessions survivent aux
+      # redémarrages/déploiements, les utilisateurs ne sont pas déconnectés à chaque mise à jour.
+      JWT_SECRET: ${JWT_SECRET:?Définis JWT_SECRET dans .env}
+      PORT: 4000
+      CORS_ORIGIN: https://${PUBLIC_HOSTNAME:?Définis PUBLIC_HOSTNAME dans .env}
+      LIBRETRANSLATE_URL: http://libretranslate:5000
+    depends_on:
+      db:
+        condition: service_healthy
+      libretranslate:
+        condition: service_healthy
+    volumes:
+      - documents_data:/app/uploads
+
+  libretranslate:
+    image: libretranslate/libretranslate:latest
+    restart: unless-stopped
+    command: ["--load-only", "en,fr", "--disable-web-ui"]
+    volumes:
+      - libretranslate_data:/home/libretranslate/.local
+    healthcheck:
+      test: ["CMD-SHELL", "python3 -c \"import urllib.request; urllib.request.urlopen('http://localhost:5000/languages')\" || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 90s
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_TURN_HOST: ${TURN_HOST:?Définis TURN_HOST dans .env (IP publique du serveur)}
+        VITE_TURN_PASSWORD: ${TURN_PASSWORD:?Définis TURN_PASSWORD dans .env}
+    restart: unless-stopped
+    depends_on:
+      - backend
+
+  coturn:
+    image: coturn/coturn:4.6.2
+    restart: unless-stopped
+    command: ["-c", "/etc/coturn/turnserver.conf", "--no-cli", "-u", "appperso:${TURN_PASSWORD:?Définis TURN_PASSWORD dans .env}"]
+    volumes:
+      - ./coturn/turnserver.conf:/etc/coturn/turnserver.conf:ro
+    ports:
+      - "3478:3478/udp"
+      - "3478:3478/tcp"
+      - "49160-49200:49160-49200/udp"
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    environment:
+      PUBLIC_HOSTNAME: ${PUBLIC_HOSTNAME:?Définis PUBLIC_HOSTNAME dans .env}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - frontend
+
+volumes:
+  db_data:
+  libretranslate_data:
+  documents_data:
+  caddy_data:
+  caddy_config:

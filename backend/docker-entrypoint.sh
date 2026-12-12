@@ -1,10 +1,12 @@
 #!/bin/sh
 set -e
 
-# Une nouvelle clé est générée à chaque démarrage du conteneur : tous les
-# tokens JWT émis précédemment deviennent invalides et les utilisateurs
-# doivent se reconnecter après chaque rebuild/redémarrage du backend.
-export JWT_SECRET="$(openssl rand -hex 32)"
+# Si JWT_SECRET est déjà fourni par l'environnement (production, voir
+# docker-compose.prod.yml), on le garde tel quel : les sessions survivent aux
+# redémarrages. Sinon (dev local), on en génère un nouveau à chaque démarrage :
+# tous les tokens JWT émis précédemment deviennent invalides et les
+# utilisateurs doivent se reconnecter après chaque rebuild/redémarrage.
+export JWT_SECRET="${JWT_SECRET:-$(openssl rand -hex 32)}"
 
 echo "Applying database schema..."
 npx prisma db push --skip-generate --accept-data-loss
