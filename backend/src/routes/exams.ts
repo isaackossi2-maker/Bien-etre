@@ -5,6 +5,7 @@ import { prisma } from "../prisma";
 import { authenticate, requireRole } from "../middleware/auth";
 import { validateBody } from "../middleware/validate";
 import { logAction } from "../utils/log";
+import { exitPasswordRateLimit } from "../middleware/rateLimit";
 
 const router = Router();
 router.use(authenticate);
@@ -114,7 +115,7 @@ router.put("/:id", requireRole("ADMIN"), validateBody(examUpdateSchema), async (
 // passage d'examen avant d'autoriser une sortie anticipée ou un abandon.
 const verifyExitPasswordSchema = z.object({ password: z.string() });
 
-router.post("/:id/verify-exit-password", validateBody(verifyExitPasswordSchema), async (req, res) => {
+router.post("/:id/verify-exit-password", exitPasswordRateLimit, validateBody(verifyExitPasswordSchema), async (req, res) => {
   const { password } = req.body as z.infer<typeof verifyExitPasswordSchema>;
   const exam = await prisma.exam.findUnique({ where: { id: req.params.id }, select: { exitPasswordHash: true } });
   if (!exam) return res.status(404).json({ message: "Examen introuvable" });

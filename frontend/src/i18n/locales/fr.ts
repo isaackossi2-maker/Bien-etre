@@ -433,6 +433,7 @@ export default {
     groupName: "Nom du groupe",
     members: "Membres",
     createGroupButton: "Créer le groupe",
+    createGroupError: "Impossible de créer ce groupe.",
     creatingGroup: "Création...",
     searchPlaceholder: "Rechercher...",
     newDiscussionButton: "+ Nouvelle discussion",
@@ -468,6 +469,8 @@ export default {
     commentPlaceholder: "Ajouter un commentaire...",
     comment: "Commenter",
     confirmDelete: "Supprimer cette publication ?",
+    confirmDeleteComment: "Supprimer ce commentaire ?",
+    deleteComment: "Supprimer ce commentaire",
   },
 
   callOverlay: {

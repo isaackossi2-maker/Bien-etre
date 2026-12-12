@@ -8,10 +8,15 @@ import { logAction } from "../utils/log";
 const router = Router();
 router.use(authenticate);
 
-// Annuaire des utilisateurs pour choisir avec qui démarrer une discussion ou un groupe
+// Annuaire des utilisateurs pour choisir avec qui démarrer une discussion ou un groupe.
+// Même règle que la messagerie 1:1 (canContact) : un utilisateur non-admin ne doit voir
+// (et donc ne pouvoir ajouter à un groupe) que des administrateurs, jamais d'autres
+// utilisateurs — sans quoi il pourrait contacter directement quelqu'un d'autre qu'un admin
+// en passant par un groupe plutôt que par un message 1:1.
 router.get("/directory", async (req, res) => {
+  const where = req.user!.role === "ADMIN" ? { id: { not: req.user!.id } } : { role: "ADMIN" as const };
   const users = await prisma.user.findMany({
-    where: { id: { not: req.user!.id } },
+    where,
     orderBy: { name: "asc" },
     select: { id: true, name: true, role: true, avatar: true },
   });
@@ -54,6 +59,17 @@ const createGroupSchema = z.object({
 router.post("/", validateBody(createGroupSchema), async (req, res) => {
   const data = req.body as z.infer<typeof createGroupSchema>;
   const memberIds = Array.from(new Set([...data.memberIds, req.user!.id]));
+
+  // Vérification serveur, indépendante du filtrage de l'annuaire côté UI : un utilisateur
+  // non-admin ne peut ajouter que des administrateurs, jamais un autre utilisateur directement.
+  if (req.user!.role !== "ADMIN") {
+    const otherIds = memberIds.filter((id) => id !== req.user!.id);
+    const others = await prisma.user.findMany({ where: { id: { in: otherIds } }, select: { id: true, role: true } });
+    const hasNonAdminMember = others.some((u) => u.role !== "ADMIN");
+    if (hasNonAdminMember) {
+      return res.status(403).json({ message: "Vous ne pouvez ajouter que des administrateurs à un groupe" });
+    }
+  }
 
   const group = await prisma.group.create({
     data: {

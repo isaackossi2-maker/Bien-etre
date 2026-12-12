@@ -29,6 +29,7 @@ export default function Reunion() {
     }
   }
 
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(load, []);
   // Une réunion créée OU terminée par quelqu'un d'autre pendant qu'on est sur cette page doit
   // se refléter dans la liste sans recharger la page (meetingListVersion change dans les deux

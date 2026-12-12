@@ -159,4 +159,20 @@ router.post("/:id/comments", validateBody(commentSchema), async (req, res) => {
   res.status(201).json(comment);
 });
 
+// Supprime un commentaire isolé plutôt que tout le post (réservé jusqu'ici à la suppression
+// complète par un admin) : l'auteur du commentaire peut retirer le sien, et un admin peut
+// retirer n'importe lequel (modération).
+router.delete("/:postId/comments/:commentId", async (req, res) => {
+  const comment = await prisma.postComment.findUnique({ where: { id: req.params.commentId } });
+  if (!comment || comment.postId !== req.params.postId) {
+    return res.status(404).json({ message: "Commentaire introuvable" });
+  }
+  if (req.user!.role !== "ADMIN" && comment.userId !== req.user!.id) {
+    return res.status(403).json({ message: "Accès refusé" });
+  }
+  await prisma.postComment.delete({ where: { id: req.params.commentId } });
+  await logAction(req.user!.id, "POST_COMMENT_DELETE", "Suppression d'un commentaire");
+  res.status(204).send();
+});
+
 export default router;

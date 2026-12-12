@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { api } from "../../api/client";
 import { ExamResult, ExamResultDetail } from "../../types";
 import { formatDateTime } from "../../utils/date";
-import { useTranslatedText, useTranslatedTexts } from "../../i18n/useTranslatedContent";
+import { useTranslatedTexts } from "../../i18n/useTranslatedContent";
 
 export default function AdminResults() {
   const { t, i18n } = useTranslation();

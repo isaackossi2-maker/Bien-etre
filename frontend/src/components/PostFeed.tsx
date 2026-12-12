@@ -5,11 +5,13 @@ import { Post } from "../types";
 import Avatar from "./Avatar";
 import { formatDateTime } from "../utils/date";
 import { useTranslatedTexts } from "../i18n/useTranslatedContent";
+import { useAuth } from "../auth/AuthContext";
 
 const REACTION_EMOJIS = ["👍", "❤️", "😂", "😮", "😢", "👏"];
 
 export default function PostFeed({ canPublish }: { canPublish: boolean }) {
   const { t, i18n } = useTranslation();
+  const { user } = useAuth();
   const [posts, setPosts] = useState<Post[]>([]);
   const [commentDrafts, setCommentDrafts] = useState<Record<string, string>>({});
   const [expandedComments, setExpandedComments] = useState<Record<string, boolean>>({});
@@ -39,6 +41,12 @@ export default function PostFeed({ canPublish }: { canPublish: boolean }) {
     await api.post(`/posts/${id}/comments`, { content });
     setCommentDrafts((prev) => ({ ...prev, [id]: "" }));
     setExpandedComments((prev) => ({ ...prev, [id]: true }));
+    load();
+  }
+
+  async function handleDeleteComment(postId: string, commentId: string) {
+    if (!confirm(t("postFeed.confirmDeleteComment"))) return;
+    await api.delete(`/posts/${postId}/comments/${commentId}`);
     load();
   }
 
@@ -167,15 +175,35 @@ export default function PostFeed({ canPublish }: { canPublish: boolean }) {
                 <>
                   {p.comments.length > 0 && (
                     <div style={{ marginBottom: 10 }}>
-                      {p.comments.map((c, cIdx) => (
-                        <div key={c.id} style={{ marginBottom: 8, fontSize: "0.88rem", display: "flex", gap: 8 }}>
-                          <Avatar name={c.user.name} avatar={c.user.avatar} size={26} />
-                          <div>
-                            <strong>{c.user.name}</strong>
-                            <div>{commentContents[commentStart + cIdx]}</div>
+                      {p.comments.map((c, cIdx) => {
+                        const canDeleteComment = user?.role === "ADMIN" || c.user.id === user?.id;
+                        return (
+                          <div key={c.id} style={{ marginBottom: 8, fontSize: "0.88rem", display: "flex", gap: 8 }}>
+                            <Avatar name={c.user.name} avatar={c.user.avatar} size={26} />
+                            <div style={{ flex: 1 }}>
+                              <strong>{c.user.name}</strong>
+                              <div>{commentContents[commentStart + cIdx]}</div>
+                            </div>
+                            {canDeleteComment && (
+                              <button
+                                onClick={() => handleDeleteComment(p.id, c.id)}
+                                title={t("postFeed.deleteComment")}
+                                style={{
+                                  background: "none",
+                                  border: "none",
+                                  color: "var(--text-muted)",
+                                  cursor: "pointer",
+                                  fontSize: "0.8rem",
+                                  padding: 0,
+                                  alignSelf: "flex-start",
+                                }}
+                              >
+                                ✕
+                              </button>
+                            )}
                           </div>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   )}
                   <div className="inline-form">

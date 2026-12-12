@@ -73,6 +73,7 @@ export default function Messenger({ emptyContactsLabel }: { emptyContactsLabel: 
   const [creatingGroup, setCreatingGroup] = useState(false);
   const [groupAvatar, setGroupAvatar] = useState<string | null>(null);
   const [groupAvatarError, setGroupAvatarError] = useState<string | null>(null);
+  const [groupCreateError, setGroupCreateError] = useState<string | null>(null);
   const [savingGroupAvatar, setSavingGroupAvatar] = useState(false);
   const groupAvatarInputRef = useRef<HTMLInputElement>(null);
   const groupHeaderAvatarInputRef = useRef<HTMLInputElement>(null);
@@ -293,6 +294,7 @@ export default function Messenger({ emptyContactsLabel }: { emptyContactsLabel: 
   async function handleCreateGroup() {
     if (!groupName.trim() || groupMemberIds.length === 0) return;
     setCreatingGroup(true);
+    setGroupCreateError(null);
     try {
       const { data } = await api.post<GroupSummary>("/groups", {
         name: groupName,
@@ -305,6 +307,8 @@ export default function Messenger({ emptyContactsLabel }: { emptyContactsLabel: 
       setGroupName("");
       setGroupMemberIds([]);
       setGroupAvatar(null);
+    } catch (err: any) {
+      setGroupCreateError(err.response?.data?.message ?? t("messenger.createGroupError"));
     } finally {
       setCreatingGroup(false);
     }
@@ -479,6 +483,7 @@ export default function Messenger({ emptyContactsLabel }: { emptyContactsLabel: 
                 ))}
               </div>
             </div>
+            {groupCreateError && <span className="error-text">{groupCreateError}</span>}
             <button
               className="btn btn-primary"
               disabled={creatingGroup || !groupName.trim() || groupMemberIds.length === 0}

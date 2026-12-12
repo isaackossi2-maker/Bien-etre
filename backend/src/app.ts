@@ -20,6 +20,12 @@ import documentRoutes from "./routes/documents";
 export function createApp() {
   const app = express();
 
+  // Exactement un niveau de proxy de confiance (nginx, le seul reverse proxy devant ce
+  // serveur dans docker-compose) : nécessaire pour que req.ip reflète la vraie IP du client
+  // (via X-Forwarded-For) plutôt que celle de nginx, sans quoi la limitation de débit par IP
+  // ci-dessous regrouperait tout le monde derrière une seule IP ou serait contournable.
+  app.set("trust proxy", 1);
+
   app.use(cors({ origin: process.env.CORS_ORIGIN || "*" }));
   // Limite relevée pour accepter les messages vocaux encodés en base64
   app.use(express.json({ limit: "20mb" }));
