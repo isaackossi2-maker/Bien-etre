@@ -48,6 +48,26 @@ export function verifyGuestToken(token: string): GuestTokenPayload {
   return decoded;
 }
 
+// Token intermédiaire émis après vérification email+mot de passe quand la double
+// authentification est activée : il ne prouve que la première étape, et n'est accepté que par
+// POST /auth/login/mfa (jamais par `authenticate`) tant que le code TOTP n'a pas été validé.
+export interface MfaPendingPayload {
+  userId: string;
+  mfaPending: true;
+}
+
+const MFA_PENDING_TTL = "5m";
+
+export function signMfaPendingToken(userId: string): string {
+  return jwt.sign({ userId, mfaPending: true }, JWT_SECRET, { expiresIn: MFA_PENDING_TTL });
+}
+
+export function verifyMfaPendingToken(token: string): MfaPendingPayload {
+  const decoded = jwt.verify(token, JWT_SECRET) as MfaPendingPayload;
+  if (!decoded.mfaPending) throw new Error("Ce token n'est pas un token MFA");
+  return decoded;
+}
+
 export function authenticate(req: Request, res: Response, next: NextFunction) {
   const header = req.headers.authorization;
   if (!header || !header.startsWith("Bearer ")) {

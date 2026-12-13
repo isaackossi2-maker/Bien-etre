@@ -12,9 +12,25 @@ router.use(authenticate, requireRole("ADMIN"));
 router.get("/", async (_req, res) => {
   const users = await prisma.user.findMany({
     orderBy: { createdAt: "desc" },
-    select: { id: true, email: true, name: true, role: true, avatar: true, createdAt: true },
+    select: { id: true, email: true, name: true, role: true, avatar: true, mfaEnabled: true, createdAt: true },
   });
   res.json(users);
+});
+
+// Avant les routes "/:id" plus bas : sinon Express interpréterait "password-reset-requests"
+// comme une valeur de :id.
+router.get("/password-reset-requests", async (_req, res) => {
+  const requests = await prisma.passwordResetRequest.findMany({
+    where: { resolved: false },
+    include: { user: { select: { id: true, name: true, email: true } } },
+    orderBy: { createdAt: "asc" },
+  });
+  res.json(requests);
+});
+
+router.post("/password-reset-requests/:id/resolve", async (req, res) => {
+  await prisma.passwordResetRequest.update({ where: { id: req.params.id }, data: { resolved: true } });
+  res.status(204).send();
 });
 
 const createSchema = z.object({
@@ -64,10 +80,26 @@ router.put("/:id", validateBody(updateSchema), async (req, res) => {
   const user = await prisma.user.update({
     where: { id: req.params.id },
     data,
-    select: { id: true, email: true, name: true, role: true, createdAt: true },
+    select: { id: true, email: true, name: true, role: true, mfaEnabled: true, createdAt: true },
   });
+  // Réinitialiser le mot de passe répond déjà à la demande : pas besoin de la laisser traîner.
+  if (parsedData.password) {
+    await prisma.passwordResetRequest.updateMany({ where: { userId: user.id, resolved: false }, data: { resolved: true } });
+  }
   await logAction(req.user!.id, "USER_UPDATE", `Modification de l'utilisateur ${user.email}`);
   res.json(user);
+});
+
+// Permet à un admin de désactiver la double authentification d'un utilisateur qui a perdu l'accès
+// à son application d'authentification (sinon ce serait un blocage définitif, sans backup codes).
+router.post("/:id/disable-mfa", async (req, res) => {
+  const user = await prisma.user.update({
+    where: { id: req.params.id },
+    data: { mfaEnabled: false, mfaSecret: null },
+    select: { id: true, email: true },
+  });
+  await logAction(req.user!.id, "MFA_ADMIN_DISABLE", `Double authentification désactivée pour ${user.email}`);
+  res.status(204).send();
 });
 
 router.delete("/:id", async (req, res) => {

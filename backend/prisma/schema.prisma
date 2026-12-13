@@ -30,7 +30,13 @@ model User {
   name            String
   avatar          String?
   role            Role             @default(USER)
+  // Double authentification (TOTP, type Google Authenticator) : mfaSecret n'est renseigné que
+  // pendant l'enrôlement / une fois activé, mfaEnabled distingue "secret généré mais pas encore
+  // confirmé" de "actif" (un code valide doit être saisi une fois avant l'activation réelle).
+  mfaEnabled      Boolean          @default(false)
+  mfaSecret       String?
   createdAt       DateTime         @default(now())
+  passwordResetRequests PasswordResetRequest[]
   examResults     ExamResult[]
   logs            Log[]
   sentMessages    Message[]        @relation("MessageSender")
@@ -323,6 +329,18 @@ model DailyVerse {
   customText      String?  @db.Text
   customReference String?
   updatedAt       DateTime @default(now()) @updatedAt
+}
+
+// Demande de réinitialisation de mot de passe : comme l'appli n'envoie pas d'email (beaucoup de
+// comptes ont des adresses fictives), le clic sur "mot de passe oublié" ne fait que signaler la
+// demande aux admins, qui la traitent depuis la page Utilisateurs existante (pas d'infrastructure
+// d'envoi nécessaire).
+model PasswordResetRequest {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  resolved  Boolean  @default(false)
+  createdAt DateTime @default(now())
 }
 
 model Log {

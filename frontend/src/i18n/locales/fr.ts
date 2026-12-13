@@ -31,7 +31,7 @@ export default {
     logs: "Logs",
     reunion: "Réunion",
     bible: "Bible",
-    profile: "Modifier le profil",
+    settings: "Paramètres",
     logout: "Déconnexion",
   },
 
@@ -45,6 +45,17 @@ export default {
     noAccount: "Pas encore de compte ?",
     registerLink: "S'inscrire",
     error: "Email ou mot de passe incorrect",
+    mfaTitle: "Vérification en deux étapes",
+    mfaSubtitle: "Entrez le code à 6 chiffres de votre application d'authentification",
+    mfaCode: "Code",
+    mfaSubmit: "Vérifier",
+    mfaError: "Code invalide",
+    forgotPassword: "Mot de passe oublié ?",
+    forgotTitle: "Mot de passe oublié",
+    forgotExplain:
+      "Un administrateur sera informé de votre demande et réinitialisera votre mot de passe.",
+    forgotSubmit: "Envoyer la demande",
+    forgotError: "Une erreur est survenue, réessayez plus tard.",
   },
 
   register: {
@@ -61,7 +72,9 @@ export default {
   },
 
   profile: {
-    title: "Mon profil",
+    title: "Paramètres",
+    tabProfile: "Profil",
+    tabSecurity: "Sécurité",
     appearance: "Apparence",
     themeSystem: "Système",
     themeLight: "Clair",
@@ -73,10 +86,29 @@ export default {
     imageError: "Impossible de traiter cette image.",
     fullName: "Nom complet",
     email: "Email",
-    newPassword: "Nouveau mot de passe (laisser vide pour ne pas changer)",
-    currentPassword: "Mot de passe actuel (requis pour changer l'email ou le mot de passe)",
+    currentPassword: "Mot de passe actuel (requis pour changer l'email)",
     saveSuccess: "Profil mis à jour avec succès.",
     saveError: "Impossible de mettre à jour le profil",
+    security: {
+      changePassword: "Changer le mot de passe",
+      currentPassword: "Mot de passe actuel",
+      newPassword: "Nouveau mot de passe",
+      passwordSuccess: "Mot de passe mis à jour avec succès.",
+      passwordError: "Impossible de mettre à jour le mot de passe",
+      mfaTitle: "Double authentification",
+      mfaEnabledLabel: "Activée",
+      mfaDisabledLabel: "Désactivée. Ajoutez une sécurité supplémentaire à votre compte avec une application d'authentification (Google Authenticator, Authy...).",
+      mfaEnableButton: "Activer la double authentification",
+      mfaDisableButton: "Désactiver",
+      mfaDisableConfirmLabel: "Mot de passe actuel",
+      mfaScanInstructions:
+        "Scannez ce QR code avec votre application d'authentification, puis entrez le code à 6 chiffres généré pour confirmer.",
+      mfaManualSecret: "Ou entrez cette clé manuellement :",
+      mfaCodeLabel: "Code de vérification",
+      mfaConfirmButton: "Confirmer",
+      mfaEnableError: "Impossible d'activer la double authentification",
+      mfaDisableError: "Impossible de désactiver la double authentification",
+    },
   },
 
   adminDashboard: {
@@ -121,6 +153,13 @@ export default {
     resetPasswordTitle: "Nouveau mot de passe pour {{name}}",
     newPassword: "Nouveau mot de passe",
     resetPasswordError: "Impossible de réinitialiser le mot de passe",
+    resetRequestsTitle: "Demandes de réinitialisation ({{count}})",
+    ignoreRequest: "Ignorer",
+    mfa: "Double authentification",
+    mfaEnabled: "Activée",
+    mfaDisabled: "Désactivée",
+    disableMfa: "Désactiver la double authentification",
+    confirmDisableMfa: "Désactiver la double authentification de {{name}} ?",
   },
 
   adminExams: {

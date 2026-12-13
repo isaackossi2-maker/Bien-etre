@@ -1,13 +1,27 @@
 import { Router } from "express";
 import bcrypt from "bcryptjs";
+import { generateSecret, generateURI, verify as verifyOtp } from "otplib";
+import qrcode from "qrcode";
 import { z } from "zod";
+import { Role } from "@prisma/client";
 import { prisma } from "../prisma";
-import { authenticate, signToken } from "../middleware/auth";
+import { authenticate, signMfaPendingToken, signToken, verifyMfaPendingToken } from "../middleware/auth";
 import { validateBody } from "../middleware/validate";
 import { logAction } from "../utils/log";
 import { authRateLimit } from "../middleware/rateLimit";
 
 const router = Router();
+
+function publicUser(user: {
+  id: string;
+  email: string;
+  name: string;
+  role: Role;
+  avatar: string | null;
+  mfaEnabled: boolean;
+}) {
+  return { id: user.id, email: user.email, name: user.name, role: user.role, avatar: user.avatar, mfaEnabled: user.mfaEnabled };
+}
 
 const registerSchema = z.object({
   email: z.string().email(),
@@ -35,9 +49,7 @@ router.post("/register", authRateLimit, validateBody(registerSchema), async (req
 
   const token = signToken({ id: user.id, email: user.email, role: user.role, name: user.name });
   await logAction(user.id, "REGISTER", `Inscription de ${user.email}`);
-  res
-    .status(201)
-    .json({ token, user: { id: user.id, email: user.email, name: user.name, role: user.role, avatar: user.avatar } });
+  res.status(201).json({ token, user: publicUser(user) });
 });
 
 router.post("/login", authRateLimit, async (req, res) => {
@@ -56,17 +68,110 @@ router.post("/login", authRateLimit, async (req, res) => {
     return res.status(401).json({ message: "Identifiants incorrects" });
   }
 
+  if (user.mfaEnabled) {
+    return res.json({ mfaRequired: true, mfaToken: signMfaPendingToken(user.id) });
+  }
+
   const token = signToken({ id: user.id, email: user.email, role: user.role, name: user.name });
   await logAction(user.id, "LOGIN", `Connexion de ${user.email}`);
-  res.json({ token, user: { id: user.id, email: user.email, name: user.name, role: user.role, avatar: user.avatar } });
+  res.json({ token, user: publicUser(user) });
+});
+
+const mfaLoginSchema = z.object({
+  mfaToken: z.string().min(1),
+  code: z.string().min(6).max(6),
+});
+
+router.post("/login/mfa", authRateLimit, validateBody(mfaLoginSchema), async (req, res) => {
+  const { mfaToken, code } = req.body as z.infer<typeof mfaLoginSchema>;
+  let payload;
+  try {
+    payload = verifyMfaPendingToken(mfaToken);
+  } catch {
+    return res.status(401).json({ message: "Session de connexion expirée, recommencez" });
+  }
+
+  const user = await prisma.user.findUnique({ where: { id: payload.userId } });
+  if (!user || !user.mfaEnabled || !user.mfaSecret) {
+    return res.status(401).json({ message: "Identifiants incorrects" });
+  }
+  // epochTolerance : une marge d'une période (30s) de chaque côté, pour absorber un léger décalage
+  // d'horloge entre le téléphone et le serveur ainsi que le temps de saisie du code.
+  const result = await verifyOtp({ token: code, secret: user.mfaSecret, epochTolerance: 30 });
+  if (!result.valid) {
+    return res.status(401).json({ message: "Code invalide" });
+  }
+
+  const token = signToken({ id: user.id, email: user.email, role: user.role, name: user.name });
+  await logAction(user.id, "LOGIN", `Connexion de ${user.email}`);
+  res.json({ token, user: publicUser(user) });
 });
 
 router.get("/me", authenticate, async (req, res) => {
   const user = await prisma.user.findUnique({ where: { id: req.user!.id } });
   if (!user) return res.status(404).json({ message: "Utilisateur introuvable" });
-  res.json({
-    user: { id: user.id, email: user.email, name: user.name, role: user.role, avatar: user.avatar },
-  });
+  res.json({ user: publicUser(user) });
+});
+
+// L'appli n'envoie pas d'email (beaucoup de comptes ont des adresses fictives) : la demande est
+// simplement signalée aux admins, qui la traitent depuis la page Utilisateurs. La réponse est
+// volontairement identique que le compte existe ou non, pour ne pas révéler les emails inscrits.
+const passwordResetRequestSchema = z.object({ email: z.string().email() });
+
+router.post(
+  "/password-reset-requests",
+  authRateLimit,
+  validateBody(passwordResetRequestSchema),
+  async (req, res) => {
+    const { email } = req.body as z.infer<typeof passwordResetRequestSchema>;
+    const user = await prisma.user.findUnique({ where: { email } });
+    if (user) {
+      await prisma.passwordResetRequest.create({ data: { userId: user.id } });
+    }
+    res.json({ message: "Si un compte existe avec cet email, une demande a été envoyée aux administrateurs." });
+  }
+);
+
+router.post("/mfa/setup", authenticate, async (req, res) => {
+  const user = await prisma.user.findUnique({ where: { id: req.user!.id } });
+  if (!user) return res.status(404).json({ message: "Utilisateur introuvable" });
+
+  const secret = generateSecret();
+  await prisma.user.update({ where: { id: user.id }, data: { mfaSecret: secret } });
+  const otpauth = generateURI({ issuer: "Bien-être", label: user.email, secret });
+  const qrDataUrl = await qrcode.toDataURL(otpauth);
+  res.json({ qrDataUrl, secret });
+});
+
+const mfaCodeSchema = z.object({ code: z.string().min(6).max(6) });
+
+router.post("/mfa/enable", authenticate, validateBody(mfaCodeSchema), async (req, res) => {
+  const user = await prisma.user.findUnique({ where: { id: req.user!.id } });
+  if (!user?.mfaSecret) {
+    return res.status(400).json({ message: "Configurez d'abord la double authentification" });
+  }
+  const { code } = req.body as z.infer<typeof mfaCodeSchema>;
+  const result = await verifyOtp({ token: code, secret: user.mfaSecret, epochTolerance: 30 });
+  if (!result.valid) {
+    return res.status(400).json({ message: "Code invalide" });
+  }
+  await prisma.user.update({ where: { id: user.id }, data: { mfaEnabled: true } });
+  await logAction(user.id, "MFA_ENABLE", "Activation de la double authentification");
+  res.json({ mfaEnabled: true });
+});
+
+const mfaDisableSchema = z.object({ currentPassword: z.string().min(1) });
+
+router.post("/mfa/disable", authenticate, validateBody(mfaDisableSchema), async (req, res) => {
+  const user = await prisma.user.findUnique({ where: { id: req.user!.id } });
+  if (!user) return res.status(404).json({ message: "Utilisateur introuvable" });
+  const { currentPassword } = req.body as z.infer<typeof mfaDisableSchema>;
+  const valid = await bcrypt.compare(currentPassword, user.password);
+  if (!valid) return res.status(401).json({ message: "Mot de passe actuel incorrect" });
+
+  await prisma.user.update({ where: { id: user.id }, data: { mfaEnabled: false, mfaSecret: null } });
+  await logAction(user.id, "MFA_DISABLE", "Désactivation de la double authentification");
+  res.json({ mfaEnabled: false });
 });
 
 const updateMeSchema = z.object({
@@ -115,10 +220,7 @@ router.put("/me", authenticate, async (req, res) => {
   const updated = await prisma.user.update({ where: { id: user.id }, data });
   const token = signToken({ id: updated.id, email: updated.email, role: updated.role, name: updated.name });
   await logAction(updated.id, "PROFILE_UPDATE", "Mise à jour du profil");
-  res.json({
-    token,
-    user: { id: updated.id, email: updated.email, name: updated.name, role: updated.role, avatar: updated.avatar },
-  });
+  res.json({ token, user: publicUser(updated) });
 });
 
 export default router;

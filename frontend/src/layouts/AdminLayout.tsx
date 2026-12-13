@@ -60,18 +60,15 @@ export default function AdminLayout() {
           ))}
         </nav>
         <div className="sidebar-footer">
-          <Link
-            to="profile"
-            className="sidebar-user"
-            style={{ display: "flex", alignItems: "center", gap: 10, textDecoration: "none" }}
-          >
+          <div className="sidebar-user" style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <Avatar name={user?.name} avatar={user?.avatar} size={38} />
             <div>
               {user?.name}
-              <small>
-                {user?.email} · {t("nav.profile")}
-              </small>
+              <small>{user?.email}</small>
             </div>
+          </div>
+          <Link to="profile" className="btn btn-outline" style={{ width: "100%", textDecoration: "none" }}>
+            ⚙️ {t("nav.settings")}
           </Link>
           <button className="btn btn-outline" style={{ width: "100%" }} onClick={logout}>
             {t("nav.logout")}

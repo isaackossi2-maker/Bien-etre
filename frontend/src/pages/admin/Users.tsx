@@ -7,10 +7,17 @@ import { formatDate } from "../../utils/date";
 
 type RoleFilter = "ALL" | "ADMIN" | "USER";
 
+interface PasswordResetRequest {
+  id: string;
+  createdAt: string;
+  user: { id: string; name: string; email: string };
+}
+
 export default function AdminUsers() {
   const { t, i18n } = useTranslation();
   const { user: currentUser } = useAuth();
   const [users, setUsers] = useState<User[]>([]);
+  const [resetRequests, setResetRequests] = useState<PasswordResetRequest[]>([]);
   const [showForm, setShowForm] = useState(false);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -26,9 +33,21 @@ export default function AdminUsers() {
 
   function load() {
     api.get<User[]>("/users").then((res) => setUsers(res.data));
+    api.get<PasswordResetRequest[]>("/users/password-reset-requests").then((res) => setResetRequests(res.data));
   }
 
   useEffect(load, []);
+
+  async function handleIgnoreRequest(id: string) {
+    await api.post(`/users/password-reset-requests/${id}/resolve`);
+    setResetRequests((prev) => prev.filter((r) => r.id !== id));
+  }
+
+  async function handleDisableMfa(u: User) {
+    if (!confirm(t("adminUsers.confirmDisableMfa", { name: u.name }))) return;
+    await api.post(`/users/${u.id}/disable-mfa`);
+    load();
+  }
 
   async function handleCreate(e: FormEvent) {
     e.preventDefault();
@@ -83,6 +102,7 @@ export default function AdminUsers() {
       await api.put(`/users/${resetPasswordUser.id}`, { password: resetPasswordInput });
       setResetPasswordUser(null);
       setResetPasswordInput("");
+      load();
     } catch (err: any) {
       setResetPasswordError(err.response?.data?.message ?? t("adminUsers.resetPasswordError"));
     } finally {
@@ -109,6 +129,44 @@ export default function AdminUsers() {
           {showForm ? t("common.cancel") : t("adminUsers.newUser")}
         </button>
       </div>
+
+      {resetRequests.length > 0 && (
+        <div className="card" style={{ marginBottom: 20, background: "var(--surface-muted)" }}>
+          <h3 style={{ marginTop: 0 }}>{t("adminUsers.resetRequestsTitle", { count: resetRequests.length })}</h3>
+          {resetRequests.map((r) => {
+            const matchingUser = users.find((u) => u.id === r.user.id);
+            return (
+              <div
+                key={r.id}
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 12,
+                  padding: "8px 0",
+                  borderBottom: "1px solid var(--border)",
+                }}
+              >
+                <span>
+                  {r.user.name} ({r.user.email})
+                </span>
+                <div className="list-actions">
+                  <button
+                    className="btn btn-primary"
+                    onClick={() => matchingUser && startResetPassword(matchingUser)}
+                    disabled={!matchingUser}
+                  >
+                    {t("adminUsers.resetPassword")}
+                  </button>
+                  <button className="btn btn-outline" onClick={() => handleIgnoreRequest(r.id)}>
+                    {t("adminUsers.ignoreRequest")}
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
 
       {showForm && (
         <div className="card" style={{ marginBottom: 20 }}>
@@ -163,6 +221,7 @@ export default function AdminUsers() {
             <th>{t("adminUsers.name")}</th>
             <th>{t("adminUsers.email")}</th>
             <th>{t("adminUsers.role")}</th>
+            <th>{t("adminUsers.mfa")}</th>
             <th>{t("adminUsers.createdAt")}</th>
             <th></th>
           </tr>
@@ -187,11 +246,21 @@ export default function AdminUsers() {
                     <option value="ADMIN">{t("common.admin")}</option>
                   </select>
                 </td>
+                <td>
+                  <span className={`badge ${u.mfaEnabled ? "badge-user" : "badge-admin"}`}>
+                    {u.mfaEnabled ? t("adminUsers.mfaEnabled") : t("adminUsers.mfaDisabled")}
+                  </span>
+                </td>
                 <td>{u.createdAt ? formatDate(u.createdAt, i18n.language) : t("common.none")}</td>
                 <td className="list-actions">
                   <button className="btn btn-outline" onClick={() => startResetPassword(u)}>
                     {t("adminUsers.resetPassword")}
                   </button>
+                  {u.mfaEnabled && (
+                    <button className="btn btn-outline" onClick={() => handleDisableMfa(u)}>
+                      {t("adminUsers.disableMfa")}
+                    </button>
+                  )}
                   <button
                     className="btn btn-danger"
                     onClick={() => handleDelete(u.id)}
