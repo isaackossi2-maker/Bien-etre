@@ -47,8 +47,15 @@ setInterval(() => {
   });
 }, 60_000).unref();
 
-// État en mémoire des appels de groupe en cours : groupId -> (userId -> nom).
-const groupCallRooms = new Map<string, Map<string, string>>();
+// État en mémoire des appels de groupe en cours. groupName/video sont conservés ici (et pas
+// seulement transmis dans le message initial) pour pouvoir rejouer l'invitation à un membre qui
+// se reconnecte après coup (voir redeliverGroupCallInvites) sans dépendre du message d'origine.
+interface GroupCallRoom {
+  participants: Map<string, string>; // userId -> nom
+  groupName: string;
+  video: boolean;
+}
+const groupCallRooms = new Map<string, GroupCallRoom>();
 
 // État en mémoire des réunions en cours (participants connectés) : meetingId -> (userId -> nom).
 // Contrairement aux appels de groupe, l'accès n'est pas limité à une liste de membres :
@@ -84,6 +91,27 @@ function addConnection(userId: string, ws: WebSocket) {
   if (pending) {
     pendingCalls.delete(userId);
     if (pending.expiresAt >= Date.now()) sendTo(userId, pending.msg);
+  }
+
+  redeliverGroupCallInvites(userId).catch(() => {});
+}
+
+// Rejoue l'invitation à un appel de groupe toujours en cours pour un membre qui se reconnecte
+// après l'avoir manqué (contrairement aux appels 1:1, un appel de groupe n'a pas de délai
+// d'abandon côté appelant : tant que la salle existe, rejoindre reste pertinent).
+async function redeliverGroupCallInvites(userId: string) {
+  for (const [groupId, room] of groupCallRooms.entries()) {
+    if (room.participants.size === 0 || room.participants.has(userId)) continue;
+    if (!(await isGroupMember(groupId, userId))) continue;
+    const [fromId, fromName] = [...room.participants.entries()][0];
+    sendTo(userId, {
+      type: "group-call:invite",
+      groupId,
+      groupName: room.groupName,
+      video: room.video,
+      from: fromId,
+      fromName,
+    });
   }
 }
 
@@ -136,10 +164,10 @@ function leaveRoomsForSocket(userId: string, ws: WebSocket) {
   rooms.groups.forEach((groupId) => {
     if (stillIn("groups", groupId)) return;
     const room = groupCallRooms.get(groupId);
-    if (room?.has(userId)) {
-      room.delete(userId);
-      room.forEach((_, id) => sendTo(id, { type: "group-call:peer-left", groupId, id: userId }));
-      if (room.size === 0) groupCallRooms.delete(groupId);
+    if (room?.participants.has(userId)) {
+      room.participants.delete(userId);
+      room.participants.forEach((_, id) => sendTo(id, { type: "group-call:peer-left", groupId, id: userId }));
+      if (room.participants.size === 0) groupCallRooms.delete(groupId);
     }
   });
 
@@ -166,10 +194,12 @@ export function endMeetingRoom(meetingId: string) {
 // Prévient tous les utilisateurs connectés (sauf le créateur) qu'une nouvelle
 // réunion est disponible, pour qu'ils puissent la rejoindre sans avoir le lien.
 export function broadcastMeetingCreated(meeting: { id: string; title: string; createdAt: Date }, creatorId: string, creatorName: string) {
+  const notifiedIds = new Set<string>();
   connections.forEach((_set, id) => {
     // Les invités externes (voir isGuestId) ne connaissent que la réunion pour laquelle leur
     // lien a été délivré : pas de notification globale qui leur révélerait d'autres réunions.
     if (id === creatorId || isGuestId(id)) return;
+    notifiedIds.add(id);
     sendTo(id, {
       type: "meeting:new",
       meeting: {
@@ -181,6 +211,27 @@ export function broadcastMeetingCreated(meeting: { id: string; title: string; cr
       },
     });
   });
+
+  // Les réunions sont ouvertes à tout utilisateur authentifié (pas de liste de membres,
+  // contrairement aux appels de groupe) : les absents à l'instant T sont donc eux aussi des
+  // destinataires légitimes, prévenus par push plutôt que par le message temps réel ci-dessus.
+  prisma.user
+    .findMany({ where: { id: { not: creatorId } }, select: { id: true, role: true } })
+    .then((users) =>
+      Promise.all(
+        users
+          .filter((u) => !notifiedIds.has(u.id))
+          .map((u) =>
+            sendPushToUser(u.id, {
+              title: "Nouvelle réunion",
+              body: `${creatorName} a créé une réunion : ${meeting.title}`,
+              tag: `meeting-${meeting.id}`,
+              url: u.role === "ADMIN" ? "/admin/reunion" : "/app/reunion",
+            })
+          )
+      )
+    )
+    .catch(() => {});
 }
 
 // Prévient tous les utilisateurs connectés qu'une réunion n'est plus disponible
@@ -199,22 +250,32 @@ async function handleGroupCallInvite({ ws, userId, name, msg }: HandlerCtx) {
   const groupId = msg.groupId;
   const { isMember, memberIds } = await groupMembership(groupId, userId);
   if (!isMember) return;
-  if (!groupCallRooms.has(groupId)) groupCallRooms.set(groupId, new Map());
+  const groupName = typeof msg.groupName === "string" ? msg.groupName : "";
+  const video = !!msg.video;
+  if (!groupCallRooms.has(groupId)) groupCallRooms.set(groupId, { participants: new Map(), groupName, video });
   const room = groupCallRooms.get(groupId)!;
-  room.set(userId, name);
+  room.participants.set(userId, name);
   getSocketRooms(ws).groups.add(groupId);
   memberIds
     .filter((id) => id !== userId)
-    .forEach((id) =>
-      sendTo(id, {
+    .forEach((id) => {
+      const delivered = sendTo(id, {
         type: "group-call:invite",
         groupId,
         groupName: msg.groupName,
-        video: !!msg.video,
+        video,
         from: userId,
         fromName: name,
-      })
-    );
+      });
+      if (!delivered) {
+        sendPushToUser(id, {
+          title: "Appel de groupe",
+          body: `${name} a démarré un appel dans ${groupName || "un groupe"}${video ? " (vidéo)" : ""}`,
+          tag: `group-call-${groupId}`,
+          url: "/",
+        }).catch(() => {});
+      }
+    });
 }
 
 async function handleGroupCallJoin({ ws, userId, name, msg }: HandlerCtx) {
@@ -222,14 +283,14 @@ async function handleGroupCallJoin({ ws, userId, name, msg }: HandlerCtx) {
   const groupId = msg.groupId;
   if (!(await isGroupMember(groupId, userId))) return;
   const room = groupCallRooms.get(groupId);
-  if (!room || room.size === 0) {
+  if (!room || room.participants.size === 0) {
     sendTo(userId, { type: "group-call:ended", groupId });
     return;
   }
-  const roster = Array.from(room.entries())
+  const roster = Array.from(room.participants.entries())
     .filter(([id]) => id !== userId)
     .map(([id, nm]) => ({ id, name: nm }));
-  room.set(userId, name);
+  room.participants.set(userId, name);
   getSocketRooms(ws).groups.add(groupId);
   sendTo(userId, { type: "group-call:roster", groupId, participants: roster });
   roster.forEach(({ id }) => sendTo(id, { type: "group-call:peer-joined", groupId, id: userId, name }));
@@ -240,10 +301,10 @@ function handleGroupCallLeave({ ws, userId, msg }: HandlerCtx) {
   const groupId = msg.groupId;
   getSocketRooms(ws).groups.delete(groupId);
   const room = groupCallRooms.get(groupId);
-  if (room?.has(userId)) {
-    room.delete(userId);
-    room.forEach((_, id) => sendTo(id, { type: "group-call:peer-left", groupId, id: userId }));
-    if (room.size === 0) groupCallRooms.delete(groupId);
+  if (room?.participants.has(userId)) {
+    room.participants.delete(userId);
+    room.participants.forEach((_, id) => sendTo(id, { type: "group-call:peer-left", groupId, id: userId }));
+    if (room.participants.size === 0) groupCallRooms.delete(groupId);
   }
 }
 
