@@ -51,6 +51,20 @@ model User {
   groupMessages    GroupMessage[] @relation("GroupMessageSender")
   createdMeetings  Meeting[]      @relation("MeetingCreator")
   meetingJoins     MeetingParticipant[]
+  pushSubscriptions PushSubscription[]
+}
+
+// Abonnement Web Push d'un navigateur/appareil (un utilisateur peut en avoir plusieurs :
+// téléphone, ordinateur...). Sert à notifier un appel entrant quand l'app n'est pas ouverte
+// (voir backend/src/ws.ts, notifyOfflineCall).
+model PushSubscription {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now())
 }
 
 model Exam {

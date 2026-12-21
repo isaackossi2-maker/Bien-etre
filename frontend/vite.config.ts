@@ -24,6 +24,9 @@ export default defineConfig({
         ],
       },
       workbox: {
+        // Ajoute les écouteurs push/notificationclick (voir public/sw-push.js) au service
+        // worker généré par Workbox, sans passer en mode injectManifest.
+        importScripts: ["sw-push.js"],
         // Les appels API/WebSocket ne doivent jamais être servis depuis le cache.
         navigateFallbackDenylist: [/^\/api\//, /^\/ws/],
         runtimeCaching: [

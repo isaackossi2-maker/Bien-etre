@@ -1,17 +1,18 @@
-import { FormEvent, useRef, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "../auth/AuthContext";
 import { api } from "../api/client";
 import Avatar from "../components/Avatar";
 import { resizeImageToDataUrl } from "../utils/image";
 import { Theme, useTheme } from "../theme/ThemeContext";
+import { getExistingSubscription, isPushSupported, subscribeToPush, unsubscribeFromPush } from "../push/pushSubscription";
 
 const LANGUAGE_OPTIONS: { value: "fr" | "en"; label: string; flag: string }[] = [
   { value: "fr", label: "Français", flag: "🇫🇷" },
   { value: "en", label: "English", flag: "🇬🇧" },
 ];
 
-type Tab = "profile" | "security";
+type Tab = "profile" | "security" | "notifications";
 
 export default function Profile() {
   const { t, i18n } = useTranslation();
@@ -158,6 +159,56 @@ export default function Profile() {
     }
   }
 
+  // --- Onglet Notifications : notifications push (appels reçus app fermée) ---
+  const [pushSupported, setPushSupported] = useState(true);
+  const [pushEnabled, setPushEnabled] = useState<boolean | null>(null);
+  const [pushError, setPushError] = useState<string | null>(null);
+  const [pushSaving, setPushSaving] = useState(false);
+
+  useEffect(() => {
+    if (!isPushSupported()) {
+      setPushSupported(false);
+      setPushEnabled(false);
+      return;
+    }
+    getExistingSubscription()
+      .then((sub) => setPushEnabled(!!sub))
+      .catch(() => setPushEnabled(false));
+  }, []);
+
+  async function handlePushEnable() {
+    setPushError(null);
+    setPushSaving(true);
+    try {
+      await subscribeToPush();
+      setPushEnabled(true);
+    } catch (err: any) {
+      const reason = err?.message;
+      setPushError(
+        reason === "denied"
+          ? t("profile.notifications.permissionDenied")
+          : reason === "not-configured"
+          ? t("profile.notifications.notConfigured")
+          : t("profile.notifications.enableError")
+      );
+    } finally {
+      setPushSaving(false);
+    }
+  }
+
+  async function handlePushDisable() {
+    setPushError(null);
+    setPushSaving(true);
+    try {
+      await unsubscribeFromPush();
+      setPushEnabled(false);
+    } catch {
+      setPushError(t("profile.notifications.disableError"));
+    } finally {
+      setPushSaving(false);
+    }
+  }
+
   return (
     <div>
       <div className="page-header">
@@ -178,6 +229,13 @@ export default function Profile() {
           onClick={() => setTab("security")}
         >
           {t("profile.tabSecurity")}
+        </button>
+        <button
+          type="button"
+          className={tab === "notifications" ? "btn btn-primary" : "btn btn-outline"}
+          onClick={() => setTab("notifications")}
+        >
+          {t("profile.tabNotifications")}
         </button>
       </div>
 
@@ -379,6 +437,35 @@ export default function Profile() {
             )}
           </div>
         </>
+      )}
+
+      {tab === "notifications" && (
+        <div className="card" style={{ maxWidth: 480 }}>
+          <h3 style={{ marginTop: 0 }}>{t("profile.notifications.title")}</h3>
+          <p style={{ marginTop: 0, color: "var(--text-muted)" }}>{t("profile.notifications.explain")}</p>
+
+          {!pushSupported ? (
+            <p className="error-text">{t("profile.notifications.unsupported")}</p>
+          ) : pushEnabled === null ? (
+            <p style={{ color: "var(--text-muted)" }}>{t("common.loading")}</p>
+          ) : pushEnabled ? (
+            <>
+              <p style={{ color: "var(--success)", fontWeight: 600 }}>✓ {t("profile.notifications.enabledLabel")}</p>
+              {pushError && <p className="error-text">{pushError}</p>}
+              <button type="button" className="btn btn-danger" onClick={handlePushDisable} disabled={pushSaving}>
+                {pushSaving ? t("common.saving") : t("profile.notifications.disableButton")}
+              </button>
+            </>
+          ) : (
+            <>
+              <p style={{ color: "var(--text-muted)" }}>{t("profile.notifications.disabledLabel")}</p>
+              {pushError && <p className="error-text">{pushError}</p>}
+              <button type="button" className="btn btn-primary" onClick={handlePushEnable} disabled={pushSaving}>
+                {pushSaving ? t("common.saving") : t("profile.notifications.enableButton")}
+              </button>
+            </>
+          )}
+        </div>
       )}
     </div>
   );

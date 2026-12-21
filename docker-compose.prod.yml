@@ -25,6 +25,9 @@ services:
       PORT: 4000
       CORS_ORIGIN: https://${PUBLIC_HOSTNAME:?Définis PUBLIC_HOSTNAME dans .env}
       LIBRETRANSLATE_URL: http://libretranslate:5000
+      # Optionnel : notifications push (appel reçu app fermée). Vide = fonctionnalité désactivée.
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
     depends_on:
       db:
         condition: service_healthy

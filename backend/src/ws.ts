@@ -3,6 +3,7 @@ import { WebSocket, WebSocketServer } from "ws";
 import { verifyToken, verifyGuestToken } from "./middleware/auth";
 import { prisma } from "./prisma";
 import { canContact } from "./utils/permissions";
+import { sendPushToUser } from "./utils/push";
 import { Role } from "@prisma/client";
 
 interface SignalMessage {
@@ -24,6 +25,27 @@ interface HandlerCtx {
 type Handler = (ctx: HandlerCtx) => void | Promise<void>;
 
 const connections = new Map<string, Set<WebSocket>>();
+
+// Invitation d'appel 1:1 non délivrée (destinataire hors ligne) : rejouée automatiquement dès
+// que ce destinataire rouvre l'app (voir addConnection ci-dessous), en plus de la notification
+// push envoyée immédiatement. Évite qu'un appel "manqué par absence" force le destinataire à
+// rappeler lui-même plutôt que de simplement répondre à l'invitation déjà reçue.
+interface PendingCall {
+  from: string;
+  msg: SignalMessage;
+  expiresAt: number;
+}
+const pendingCalls = new Map<string, PendingCall>();
+// Doit rester cohérent avec OUTGOING_TIMEOUT_MS côté frontend (CallContext.tsx) : au-delà,
+// l'appelant a déjà renoncé et vu "sans réponse", rejouer l'invitation serait trompeur.
+const PENDING_CALL_TTL_MS = 30_000;
+
+setInterval(() => {
+  const now = Date.now();
+  pendingCalls.forEach((entry, userId) => {
+    if (entry.expiresAt < now) pendingCalls.delete(userId);
+  });
+}, 60_000).unref();
 
 // État en mémoire des appels de groupe en cours : groupId -> (userId -> nom).
 const groupCallRooms = new Map<string, Map<string, string>>();
@@ -57,6 +79,12 @@ function getSocketRooms(ws: WebSocket) {
 function addConnection(userId: string, ws: WebSocket) {
   if (!connections.has(userId)) connections.set(userId, new Set());
   connections.get(userId)!.add(ws);
+
+  const pending = pendingCalls.get(userId);
+  if (pending) {
+    pendingCalls.delete(userId);
+    if (pending.expiresAt >= Date.now()) sendTo(userId, pending.msg);
+  }
 }
 
 function removeConnection(userId: string, ws: WebSocket) {
@@ -331,9 +359,27 @@ async function handleCallRelay({ userId, role, name, msg }: HandlerCtx) {
     if (msg.type === "call:invite") sendTo(userId, { type: "call:unavailable", from: msg.to, reason: "forbidden" });
     return;
   }
-  const delivered = sendTo(msg.to, { ...msg, from: userId, fromName: name });
+
+  const outgoing = { ...msg, from: userId, fromName: name };
+  const delivered = sendTo(msg.to, outgoing);
+
+  // L'appelant a renoncé (délai dépassé) ou raccroché avant que le destinataire ne revienne en
+  // ligne : on retire l'invitation en attente pour ne pas faire sonner l'app pour un appel qui
+  // n'existe déjà plus côté appelant.
+  if (msg.type === "call:cancel" || msg.type === "call:hangup" || msg.type === "call:reject") {
+    const pending = pendingCalls.get(msg.to);
+    if (pending && pending.from === userId) pendingCalls.delete(msg.to);
+  }
+
   if (!delivered && msg.type === "call:invite") {
     sendTo(userId, { type: "call:unavailable", from: msg.to, reason: "offline" });
+    pendingCalls.set(msg.to, { from: userId, msg: outgoing, expiresAt: Date.now() + PENDING_CALL_TTL_MS });
+    sendPushToUser(msg.to, {
+      title: "Appel entrant",
+      body: `${name} vous appelle${msg.video ? " (vidéo)" : ""}`,
+      tag: "incoming-call",
+      url: "/",
+    }).catch(() => {});
   }
 }
 

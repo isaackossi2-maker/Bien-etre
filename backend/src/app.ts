@@ -16,6 +16,7 @@ import groupRoutes from "./routes/groups";
 import meetingRoutes from "./routes/meetings";
 import translateRoutes from "./routes/translate";
 import documentRoutes from "./routes/documents";
+import pushRoutes from "./routes/push";
 
 export function createApp() {
   const app = express();
@@ -45,6 +46,7 @@ export function createApp() {
   app.use("/api/meetings", meetingRoutes);
   app.use("/api/translate", translateRoutes);
   app.use("/api/documents", documentRoutes);
+  app.use("/api/push", pushRoutes);
 
   app.use((req, res) => {
     res.status(404).json({ message: `Route non trouvée: ${req.method} ${req.path}` });
