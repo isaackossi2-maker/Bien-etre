@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "../auth/AuthContext";
@@ -30,6 +30,13 @@ export default function AdminLayout() {
     setMobileOpen(false);
   }, [location.pathname]);
 
+  // Affiche le titre de la page courante dans la barre mobile (plutôt que le logo seul) pour
+  // que l'utilisateur sache toujours où il se trouve sans devoir ouvrir le menu.
+  const currentLink = useMemo(
+    () => links.find((l) => (l.end ? location.pathname === l.to : location.pathname.startsWith(l.to))),
+    [location.pathname] // eslint-disable-line react-hooks/exhaustive-deps
+  );
+
   return (
     <div className="app-shell">
       <QuickSettings />
@@ -39,10 +46,10 @@ export default function AdminLayout() {
           <span />
           <span />
         </button>
-        <span className="brand">
-          <StarLogo size={24} />
-        </span>
-        <span style={{ width: 32 }} />
+        <span className="mobile-topbar-title">{currentLink ? currentLink.label : <StarLogo size={22} />}</span>
+        <Link to="profile" className="mobile-topbar-avatar" aria-label={t("nav.settings")}>
+          <Avatar name={user?.name} avatar={user?.avatar} size={30} />
+        </Link>
       </div>
 
       <div className={`sidebar-backdrop ${mobileOpen ? "open" : ""}`} onClick={() => setMobileOpen(false)} />

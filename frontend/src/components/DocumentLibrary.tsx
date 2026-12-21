@@ -93,6 +93,10 @@ export default function DocumentLibrary({ editable = false }: DocumentLibraryPro
     setViewerError(null);
     setViewerUrl(null);
     setNumPages(0);
+    // Pousse une entrée d'historique : sur mobile (surtout en PWA installée, sans barre
+    // d'adresse), le bouton/geste "retour" du téléphone doit fermer le visualiseur plutôt que
+    // de quitter l'application entière faute d'historique à dépiler.
+    window.history.pushState({ documentViewer: true }, "");
     try {
       const res = await api.get(`/documents/${doc.id}/file`, { responseType: "blob" });
       const blob = new Blob([res.data], { type: doc.fileMimeType });
@@ -111,6 +115,15 @@ export default function DocumentLibrary({ editable = false }: DocumentLibraryPro
     setViewerError(null);
     setNumPages(0);
   }
+
+  // Le bouton "retour" affiché (ci-dessous) déclenche history.back() plutôt que closeViewer()
+  // directement, pour que bouton, geste de balayage et touche "retour" matérielle convergent
+  // tous vers ce même point de sortie.
+  useEffect(() => {
+    window.addEventListener("popstate", closeViewer);
+    return () => window.removeEventListener("popstate", closeViewer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [viewerUrl]);
 
   async function handleDownload(doc: LibraryDocument) {
     setDownloadingId(doc.id);
@@ -383,18 +396,29 @@ export default function DocumentLibrary({ editable = false }: DocumentLibraryPro
             padding: 16,
           }}
         >
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
-            <h3 style={{ margin: 0 }}>{viewerDoc.title}</h3>
-            <div className="list-actions">
-              {isDownloadAllowed(viewerDoc) && (
-                <button className="btn btn-outline" onClick={() => handleDownload(viewerDoc)} disabled={downloadingId === viewerDoc.id}>
-                  {downloadingId === viewerDoc.id ? t("common.loading") : t("documentLibrary.download")}
-                </button>
-              )}
-              <button className="btn btn-outline" onClick={closeViewer}>
-                {t("common.close")}
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12, gap: 8 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
+              <button
+                type="button"
+                className="btn btn-outline"
+                onClick={() => window.history.back()}
+                title={t("common.close")}
+                style={{ padding: "4px 10px", flexShrink: 0 }}
+              >
+                ←
               </button>
+              <h3 style={{ margin: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{viewerDoc.title}</h3>
             </div>
+            {isDownloadAllowed(viewerDoc) && (
+              <button
+                className="btn btn-outline"
+                style={{ flexShrink: 0 }}
+                onClick={() => handleDownload(viewerDoc)}
+                disabled={downloadingId === viewerDoc.id}
+              >
+                {downloadingId === viewerDoc.id ? t("common.loading") : t("documentLibrary.download")}
+              </button>
+            )}
           </div>
           <div
             ref={viewerContainerRef}
