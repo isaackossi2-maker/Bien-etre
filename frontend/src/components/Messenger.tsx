@@ -78,6 +78,7 @@ export default function Messenger({ emptyContactsLabel }: { emptyContactsLabel: 
   const groupAvatarInputRef = useRef<HTMLInputElement>(null);
   const groupHeaderAvatarInputRef = useRef<HTMLInputElement>(null);
   const attachmentInputRef = useRef<HTMLInputElement>(null);
+  const contentTextareaRef = useRef<HTMLTextAreaElement>(null);
 
   const bottomRef = useRef<HTMLDivElement>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -167,6 +168,17 @@ export default function Messenger({ emptyContactsLabel }: { emptyContactsLabel: 
     loadMessages(selected);
     if (selected.kind === "group") loadGroups();
   }
+
+  // Zone de texte multi-lignes (Entrée insère un retour à la ligne, l'envoi se fait via le
+  // bouton ➤) : grandit avec le contenu jusqu'à une hauteur max, au-delà de quoi elle défile.
+  // En effet plutôt qu'inline dans onChange : couvre aussi l'ajout d'un emoji (setContent
+  // en dehors de l'input), pas seulement la frappe au clavier.
+  useEffect(() => {
+    const el = contentTextareaRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 120)}px`;
+  }, [content]);
 
   async function handleAttachmentSelect(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -882,8 +894,22 @@ export default function Messenger({ emptyContactsLabel }: { emptyContactsLabel: 
               >
                 🙂
               </button>
-              <input
-                style={{ flex: 1, border: "none", outline: "none", background: "transparent" }}
+              <textarea
+                ref={contentTextareaRef}
+                rows={1}
+                style={{
+                  flex: 1,
+                  border: "none",
+                  outline: "none",
+                  background: "transparent",
+                  resize: "none",
+                  fontFamily: "inherit",
+                  fontSize: "inherit",
+                  lineHeight: 1.4,
+                  padding: "8px 0",
+                  maxHeight: 120,
+                  overflowY: "auto",
+                }}
                 placeholder={t("messenger.messagePlaceholder")}
                 value={content}
                 onChange={(e) => setContent(e.target.value)}
