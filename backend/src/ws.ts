@@ -115,6 +115,13 @@ async function redeliverGroupCallInvites(userId: string) {
   }
 }
 
+// Utilisé par les routes REST (messages, groupes) pour savoir si un destinataire a besoin
+// d'une notification push : inutile de le déranger s'il a déjà l'app ouverte, le message lui
+// parviendra de toute façon au prochain rafraîchissement de la conversation.
+export function isUserConnected(userId: string): boolean {
+  return (connections.get(userId)?.size ?? 0) > 0;
+}
+
 function removeConnection(userId: string, ws: WebSocket) {
   const set = connections.get(userId);
   if (!set) return;

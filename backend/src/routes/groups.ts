@@ -4,6 +4,8 @@ import { prisma } from "../prisma";
 import { authenticate } from "../middleware/auth";
 import { validateBody } from "../middleware/validate";
 import { logAction } from "../utils/log";
+import { isUserConnected } from "../ws";
+import { messagePreview, sendPushToUser } from "../utils/push";
 
 const router = Router();
 router.use(authenticate);
@@ -161,6 +163,24 @@ router.post("/:id/messages", validateBody(groupMessageSchema), async (req, res) 
     },
     include: { sender: { select: { id: true, name: true, role: true, avatar: true } } },
   });
+
+  // Notifie par push les autres membres qui n'ont pas l'app ouverte en ce moment.
+  const [group, members] = await Promise.all([
+    prisma.group.findUnique({ where: { id: req.params.id }, select: { name: true } }),
+    prisma.groupMember.findMany({ where: { groupId: req.params.id }, select: { userId: true } }),
+  ]);
+  const preview = messagePreview(message);
+  members
+    .filter((m) => m.userId !== req.user!.id && !isUserConnected(m.userId))
+    .forEach((m) =>
+      sendPushToUser(m.userId, {
+        title: group?.name ?? "Groupe",
+        body: `${message.sender.name} : ${preview}`,
+        tag: `group-message-${req.params.id}`,
+        url: "/",
+      }).catch(() => {})
+    );
+
   res.status(201).json(message);
 });
 

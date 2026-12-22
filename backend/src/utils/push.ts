@@ -21,6 +21,15 @@ interface PushPayload {
 // Notifie tous les appareils abonnés d'un utilisateur (il peut en avoir plusieurs :
 // téléphone, ordinateur...). Les abonnements expirés/révoqués (410/404) sont nettoyés
 // au passage plutôt que de réessayer indéfiniment dessus.
+// Aperçu court du contenu d'un message (texte, vocal ou fichier) pour l'affichage dans une
+// notification push : partagé entre la messagerie 1:1 et de groupe (même logique, même types).
+export function messagePreview(input: { type: "TEXT" | "AUDIO" | "FILE"; content?: string | null; fileName?: string | null }): string {
+  if (input.type === "AUDIO") return "Message vocal";
+  if (input.type === "FILE") return `Fichier : ${input.fileName ?? ""}`.trim();
+  const text = (input.content ?? "").trim();
+  return text.length > 80 ? `${text.slice(0, 80)}…` : text;
+}
+
 export async function sendPushToUser(userId: string, payload: PushPayload): Promise<void> {
   if (!enabled) return;
   const subs = await prisma.pushSubscription.findMany({ where: { userId } });

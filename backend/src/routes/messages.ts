@@ -4,6 +4,8 @@ import { prisma } from "../prisma";
 import { authenticate } from "../middleware/auth";
 import { logAction } from "../utils/log";
 import { canContact } from "../utils/permissions";
+import { isUserConnected } from "../ws";
+import { messagePreview, sendPushToUser } from "../utils/push";
 import { Role } from "@prisma/client";
 
 const router = Router();
@@ -131,6 +133,18 @@ router.post("/thread/:userId", async (req, res) => {
     "MESSAGE_SEND",
     isAudio ? `Message vocal envoyé à ${recipient.name}` : isFile ? `Fichier envoyé à ${recipient.name}` : `Message envoyé à ${recipient.name}`
   );
+
+  // Inutile de déranger le destinataire par push s'il a déjà l'app ouverte : il verra le
+  // message au prochain rafraîchissement (voir useUnreadCount, polling toutes les 10s).
+  if (!isUserConnected(req.params.userId)) {
+    sendPushToUser(req.params.userId, {
+      title: req.user!.name,
+      body: messagePreview(message),
+      tag: `message-${req.user!.id}`,
+      url: "/",
+    }).catch(() => {});
+  }
+
   res.status(201).json(message);
 });
 
