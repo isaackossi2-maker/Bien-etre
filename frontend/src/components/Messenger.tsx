@@ -760,8 +760,6 @@ export default function Messenger({ emptyContactsLabel }: { emptyContactsLabel: 
                   </div>
                 )}
                 <div style={{ fontSize: "0.72rem", color: "var(--text-muted)", marginTop: 2 }}>
-                  {isMine ? t("messenger.you") : selected.kind === "group" ? "" : m.sender.name}{" "}
-                  {isMine || selected.kind !== "group" ? "— " : ""}
                   {formatTime(m.createdAt, i18n.language)}
                 </div>
               </div>
