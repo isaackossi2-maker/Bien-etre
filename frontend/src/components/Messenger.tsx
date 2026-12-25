@@ -5,7 +5,7 @@ import { useAuth } from "../auth/AuthContext";
 import { useCall } from "../call/CallContext";
 import { DirectoryUser, GroupMessage, GroupSummary, Message, MessageContact } from "../types";
 import { resizeImageToDataUrl } from "../utils/image";
-import { formatDateTime } from "../utils/date";
+import { formatTime } from "../utils/date";
 import { useTranslatedTexts } from "../i18n/useTranslatedContent";
 import Avatar from "./Avatar";
 import MicBadge from "./icons/MicBadge";
@@ -762,7 +762,7 @@ export default function Messenger({ emptyContactsLabel }: { emptyContactsLabel: 
                 <div style={{ fontSize: "0.72rem", color: "var(--text-muted)", marginTop: 2 }}>
                   {isMine ? t("messenger.you") : selected.kind === "group" ? "" : m.sender.name}{" "}
                   {isMine || selected.kind !== "group" ? "— " : ""}
-                  {formatDateTime(m.createdAt, i18n.language)}
+                  {formatTime(m.createdAt, i18n.language)}
                 </div>
               </div>
             );

@@ -11,3 +11,7 @@ export function formatDateTime(date: string | Date, language: string): string {
 export function formatDate(date: string | Date, language: string): string {
   return new Date(date).toLocaleDateString(localeFor(language));
 }
+
+export function formatTime(date: string | Date, language: string): string {
+  return new Date(date).toLocaleTimeString(localeFor(language), { hour: "2-digit", minute: "2-digit" });
+}
