@@ -72,7 +72,7 @@ export default function UserLayout() {
             </div>
           </div>
           <Link to="profile" className="btn btn-outline" style={{ width: "100%", textDecoration: "none" }}>
-            ⚙️ {t("nav.settings")}
+            {t("nav.settings")}
           </Link>
           <button className="btn btn-outline" style={{ width: "100%" }} onClick={logout}>
             {t("nav.logout")}

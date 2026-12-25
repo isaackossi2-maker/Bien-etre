@@ -8,13 +8,8 @@ const THEME_OPTIONS: { value: Theme; icon: string }[] = [
   { value: "dark", icon: "🌙" },
 ];
 
-const LANGUAGE_OPTIONS: { value: "fr" | "en"; label: string; flag: string }[] = [
-  { value: "fr", label: "Français", flag: "🇫🇷" },
-  { value: "en", label: "English", flag: "🇬🇧" },
-];
-
 export default function QuickSettings() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const { theme, setTheme } = useTheme();
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -28,17 +23,11 @@ export default function QuickSettings() {
   }, []);
 
   const currentThemeIcon = THEME_OPTIONS.find((o) => o.value === theme)?.icon ?? "🖥️";
-  const currentFlag = i18n.language === "en" ? "🇬🇧" : "🇫🇷";
 
   return (
     <div ref={rootRef} className="quick-settings">
-      <button
-        type="button"
-        className="quick-settings-toggle"
-        onClick={() => setOpen((v) => !v)}
-        title={`${t("profile.appearance")} / ${t("profile.language")}`}
-      >
-        {currentThemeIcon} {currentFlag}
+      <button type="button" className="quick-settings-toggle" onClick={() => setOpen((v) => !v)} title={t("profile.appearance")}>
+        {currentThemeIcon}
       </button>
 
       {open && (
@@ -54,21 +43,6 @@ export default function QuickSettings() {
                   onClick={() => setTheme(opt.value)}
                 >
                   {opt.icon} {t(`profile.theme${opt.value.charAt(0).toUpperCase()}${opt.value.slice(1)}`)}
-                </button>
-              ))}
-            </div>
-          </div>
-          <div>
-            <span className="quick-settings-label">{t("profile.language")}</span>
-            <div className="list-actions">
-              {LANGUAGE_OPTIONS.map((opt) => (
-                <button
-                  key={opt.value}
-                  type="button"
-                  className={i18n.language === opt.value ? "btn btn-primary" : "btn btn-outline"}
-                  onClick={() => i18n.changeLanguage(opt.value)}
-                >
-                  {opt.flag} {opt.label}
                 </button>
               ))}
             </div>
