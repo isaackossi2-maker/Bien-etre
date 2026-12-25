@@ -55,9 +55,13 @@ export async function sendPushToUser(userId: string, payload: PushPayload): Prom
         const statusCode = (err as { statusCode?: number }).statusCode;
         const message = (err as { body?: string; message?: string }).body ?? (err as Error).message;
         console.error(`[push] Échec d'envoi à ${userId} (code ${statusCode ?? "?"}) : ${message}`);
-        if (statusCode === 404 || statusCode === 410) {
+        // 404/410 : le service de push a explicitement révoqué l'abonnement (désinstallation,
+        // etc.). 403 "BadJwtToken" : l'abonnement a été créé avec une clé VAPID différente de
+        // celle utilisée aujourd'hui pour signer — tout aussi définitif, aucun réessai ne le
+        // fera réussir, sans quoi l'abonnement cassé serait retenté indéfiniment à chaque appel.
+        if (statusCode === 404 || statusCode === 410 || statusCode === 403) {
           await prisma.pushSubscription.delete({ where: { id: sub.id } }).catch(() => {});
-          console.warn(`[push] Abonnement expiré supprimé pour ${userId}.`);
+          console.warn(`[push] Abonnement invalide supprimé pour ${userId} (il devra réactiver les notifications).`);
         }
       }
     })
