@@ -5,7 +5,6 @@ import { useAuth } from "../auth/AuthContext";
 import { useUnreadCount } from "../hooks/useUnreadCount";
 import Avatar from "../components/Avatar";
 import StarLogo from "../components/StarLogo";
-import QuickSettings from "../components/QuickSettings";
 
 export default function AdminLayout() {
   const { t } = useTranslation();
@@ -39,7 +38,6 @@ export default function AdminLayout() {
 
   return (
     <div className="app-shell">
-      <QuickSettings />
       <div className="mobile-topbar">
         <button className="hamburger-btn" aria-label="Menu" onClick={() => setMobileOpen((v) => !v)}>
           <span />

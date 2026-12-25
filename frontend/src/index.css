@@ -185,6 +185,10 @@ button {
 }
 
 .sidebar-footer .btn-outline {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
   min-height: 0;
   padding: 8px;
   border: 0;
@@ -257,10 +261,7 @@ button {
 .main-content {
   flex: 1;
   min-width: 0;
-  /* Marge du haut pour laisser la place au raccourci thème/langue (position
-     fixe, coin supérieur droit, ~40px de haut) sans qu'il chevauche le bouton
-     d'action du page-header. */
-  padding: 72px 40px 40px;
+  padding: 40px;
   overflow-y: auto;
 }
 
@@ -516,51 +517,6 @@ select:focus-visible {
   align-items: flex-end;
 }
 
-/* ---------- Raccourci thème/langue (coin supérieur droit) ---------- */
-
-.quick-settings {
-  position: fixed;
-  top: 16px;
-  right: 40px;
-  z-index: 1300;
-}
-
-.quick-settings-toggle {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  padding: 8px 14px;
-  min-height: 40px;
-  font-size: 0.875rem;
-  cursor: pointer;
-  color: var(--text);
-}
-
-.quick-settings-panel {
-  position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 20px;
-  padding: 14px;
-  box-shadow: var(--card-shadow);
-  width: 260px;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  text-align: left;
-}
-
-.quick-settings-label {
-  display: block;
-  font-size: 0.75rem;
-  color: var(--text-muted);
-  margin-bottom: 6px;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
-}
-
 /* ---------- Responsive (mobile) ---------- */
 
 .mobile-topbar {
@@ -675,21 +631,6 @@ select:focus-visible {
   .page-header {
     flex-wrap: wrap;
     gap: 10px;
-  }
-
-  .quick-settings {
-    top: 8px;
-    right: 52px;
-  }
-
-  .quick-settings-toggle {
-    padding: 5px 9px;
-    min-height: 32px;
-    font-size: 0.8rem;
-  }
-
-  .quick-settings-panel {
-    width: min(260px, calc(100vw - 24px));
   }
 
   table {
