@@ -19,9 +19,11 @@ function ParticipantTile({
 }) {
   const { t } = useTranslation();
   const videoRef = useRef<HTMLVideoElement>(null);
+  const audioRef = useRef<HTMLAudioElement>(null);
 
   useEffect(() => {
     if (videoRef.current) videoRef.current.srcObject = stream;
+    if (audioRef.current) audioRef.current.srcObject = stream;
   }, [stream]);
 
   const hasVideoTrack = isVideo && !!stream?.getVideoTracks().some((t) => t.enabled);
@@ -44,9 +46,12 @@ function ParticipantTile({
         ref={videoRef}
         autoPlay
         playsInline
-        muted={isSelf}
+        muted
         style={{ width: "100%", height: "100%", objectFit: "cover", display: hasVideoTrack ? "block" : "none" }}
       />
+      {/* Toujours montée, contrairement à la vidéo (display:none dès que la caméra est coupée) :
+          certains navigateurs suspendent le son d'un <video> masqué. */}
+      {!isSelf && <audio ref={audioRef} autoPlay />}
       {!hasVideoTrack && (
         <div
           style={{

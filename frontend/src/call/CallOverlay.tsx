@@ -147,6 +147,7 @@ export default function CallOverlay() {
             ref={remoteVideoRef}
             autoPlay
             playsInline
+            muted
             style={{ width: "100%", height: "100%", objectFit: "cover", borderRadius: 16, background: "#000" }}
           />
           <div
@@ -212,9 +213,13 @@ export default function CallOverlay() {
           {avatar}
           <h2 style={{ margin: "0 0 4px" }}>{peer?.name}</h2>
           <p style={{ color: "var(--text-muted)", marginTop: 0 }}>{statusLabel}</p>
-          <audio ref={remoteAudioRef} autoPlay />
         </>
       )}
+
+      {/* Toujours montée (contrairement à la vidéo, jamais display:none) : certains navigateurs
+          suspendent la lecture d'un <video> masqué, ce qui coupait le son dès que la caméra
+          distante était coupée ou que l'appli passait en arrière-plan. */}
+      <audio ref={remoteAudioRef} autoPlay />
 
       <div style={{ display: "flex", gap: 20, marginTop: 28, alignItems: "center" }}>
         <button

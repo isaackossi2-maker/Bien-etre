@@ -90,16 +90,21 @@ function Tile({
 }) {
   const { t } = useTranslation();
   const videoRef = useRef<HTMLVideoElement>(null);
+  const audioRef = useRef<HTMLAudioElement>(null);
 
   useEffect(() => {
     if (videoRef.current) videoRef.current.srcObject = stream;
+    if (audioRef.current) audioRef.current.srcObject = stream;
   }, [stream]);
 
   const hasVideoTrack = !cameraOff && !!stream?.getVideoTracks().some((tr) => tr.enabled);
 
   return (
     <div className="meet-tile" style={large ? { aspectRatio: "auto" } : undefined}>
-      <video ref={videoRef} autoPlay playsInline muted={isSelf} style={{ display: hasVideoTrack ? "block" : "none" }} />
+      <video ref={videoRef} autoPlay playsInline muted style={{ display: hasVideoTrack ? "block" : "none" }} />
+      {/* Toujours montée, contrairement à la vidéo (display:none caméra coupée) : certains
+          navigateurs suspendent le son d'un <video> masqué. */}
+      {!isSelf && <audio ref={audioRef} autoPlay />}
       {!hasVideoTrack && <div className="meet-tile-avatar">{name.charAt(0).toUpperCase()}</div>}
       {reaction && (
         <div className="meet-tile-reaction" key={reaction}>
