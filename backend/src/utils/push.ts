@@ -9,6 +9,9 @@ const VAPID_PRIVATE_KEY = process.env.VAPID_PRIVATE_KEY || "";
 const enabled = !!(VAPID_PUBLIC_KEY && VAPID_PRIVATE_KEY);
 if (enabled) {
   webpush.setVapidDetails("mailto:push@appperso.local", VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
+  console.log("[push] Notifications push activées (clés VAPID détectées).");
+} else {
+  console.warn("[push] Notifications push désactivées : VAPID_PUBLIC_KEY/VAPID_PRIVATE_KEY absentes.");
 }
 
 interface PushPayload {
@@ -18,9 +21,6 @@ interface PushPayload {
   url?: string;
 }
 
-// Notifie tous les appareils abonnés d'un utilisateur (il peut en avoir plusieurs :
-// téléphone, ordinateur...). Les abonnements expirés/révoqués (410/404) sont nettoyés
-// au passage plutôt que de réessayer indéfiniment dessus.
 // Aperçu court du contenu d'un message (texte, vocal ou fichier) pour l'affichage dans une
 // notification push : partagé entre la messagerie 1:1 et de groupe (même logique, même types).
 export function messagePreview(input: { type: "TEXT" | "AUDIO" | "FILE"; content?: string | null; fileName?: string | null }): string {
@@ -30,19 +30,34 @@ export function messagePreview(input: { type: "TEXT" | "AUDIO" | "FILE"; content
   return text.length > 80 ? `${text.slice(0, 80)}…` : text;
 }
 
+// Notifie tous les appareils abonnés d'un utilisateur (il peut en avoir plusieurs :
+// téléphone, ordinateur...). Les abonnements expirés/révoqués (410/404) sont nettoyés
+// au passage plutôt que de réessayer indéfiniment dessus. Les échecs sont journalisés (plutôt
+// qu'avalés silencieusement comme avant) : sans ça, un problème de clé VAPID ou d'abonnement
+// invalide n'apparaît jamais nulle part, impossible à diagnostiquer depuis les logs serveur.
 export async function sendPushToUser(userId: string, payload: PushPayload): Promise<void> {
-  if (!enabled) return;
+  if (!enabled) {
+    console.warn(`[push] Notification ignorée pour ${userId} : VAPID_PUBLIC_KEY/VAPID_PRIVATE_KEY non configurées.`);
+    return;
+  }
   const subs = await prisma.pushSubscription.findMany({ where: { userId } });
-  if (subs.length === 0) return;
+  if (subs.length === 0) {
+    console.log(`[push] Aucun abonnement push pour l'utilisateur ${userId} : rien à envoyer.`);
+    return;
+  }
   const body = JSON.stringify(payload);
   await Promise.all(
     subs.map(async (sub) => {
       try {
         await webpush.sendNotification({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }, body);
+        console.log(`[push] Notification envoyée à ${userId} (${sub.endpoint.slice(0, 60)}...)`);
       } catch (err) {
         const statusCode = (err as { statusCode?: number }).statusCode;
+        const message = (err as { body?: string; message?: string }).body ?? (err as Error).message;
+        console.error(`[push] Échec d'envoi à ${userId} (code ${statusCode ?? "?"}) : ${message}`);
         if (statusCode === 404 || statusCode === 410) {
           await prisma.pushSubscription.delete({ where: { id: sub.id } }).catch(() => {});
+          console.warn(`[push] Abonnement expiré supprimé pour ${userId}.`);
         }
       }
     })

@@ -430,6 +430,9 @@ async function handleCallRelay({ userId, role, name, msg }: HandlerCtx) {
 
   const outgoing = { ...msg, from: userId, fromName: name };
   const delivered = sendTo(msg.to, outgoing);
+  if (msg.type === "call:invite") {
+    console.log(`[call] Invitation de ${userId} vers ${msg.to} : ${delivered ? "délivrée en direct (WebSocket ouvert)" : "destinataire hors ligne, notification push déclenchée"}`);
+  }
 
   // L'appelant a renoncé (délai dépassé) ou raccroché avant que le destinataire ne revienne en
   // ligne : on retire l'invitation en attente pour ne pas faire sonner l'app pour un appel qui
