@@ -243,8 +243,7 @@ export default function AdminExams() {
 
   return (
     <div>
-      <div className="page-header">
-        <h1>{t("adminExams.title")}</h1>
+      <div className="page-header" style={{ justifyContent: "flex-end" }}>
         <button className="btn btn-primary" onClick={() => (showForm ? setShowForm(false) : startCreate())}>
           {showForm ? t("common.cancel") : t("adminExams.newExam")}
         </button>

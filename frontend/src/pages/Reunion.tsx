@@ -86,10 +86,6 @@ export default function Reunion() {
 
   return (
     <div>
-      <div className="page-header">
-        <h1>{t("reunion.title")}</h1>
-      </div>
-
       {isAdmin && (
         <div className="card" style={{ marginBottom: 20 }}>
           <h3 style={{ marginTop: 0 }}>{t("reunion.createTitle")}</h3>

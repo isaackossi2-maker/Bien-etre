@@ -514,7 +514,7 @@ export default function Messenger({ emptyContactsLabel }: { emptyContactsLabel: 
   if (!selected) {
     return (
       <div className="messenger-container">
-        <div className="card messenger-list" style={{ width: "100%", display: "flex", flexDirection: "column", padding: 0 }}>
+        <div className="messenger-list" style={{ width: "100%", display: "flex", flexDirection: "column", padding: 0 }}>
           <div style={{ padding: 12, borderBottom: "1px solid var(--border)", display: "flex", gap: 8 }}>
             <input
               placeholder={t("messenger.searchPlaceholder")}
@@ -595,7 +595,7 @@ export default function Messenger({ emptyContactsLabel }: { emptyContactsLabel: 
 
   return (
     <div className="messenger-container">
-      <div className="card messenger-chat" style={{ width: "100%", display: "flex", flexDirection: "column", padding: 0 }}>
+      <div className="messenger-chat" style={{ width: "100%", display: "flex", flexDirection: "column", padding: 0 }}>
         <div
           style={{
             padding: "12px 16px",

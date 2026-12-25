@@ -94,10 +94,6 @@ export default function AdminResults() {
 
   return (
     <div>
-      <div className="page-header">
-        <h1>{t("adminResults.title")}</h1>
-      </div>
-
       {results.length === 0 ? (
         <p className="empty-state">{t("adminResults.noResults")}</p>
       ) : (

@@ -713,18 +713,20 @@ select:focus-visible {
 .messenger-container {
   display: flex;
   gap: 16px;
-  height: calc(100vh - 160px);
+  /* Valeurs réduites par rapport à l'ancien calc(... - 160px) : le titre de page (h1 + marge)
+     qui occupait de la hauteur au-dessus de ce conteneur a été retiré. */
+  height: calc(100vh - 70px);
 }
 
 @media (min-width: 861px) {
   .main-content .messenger-container {
-    height: calc(100vh - 204px);
+    height: calc(100vh - 114px);
   }
 }
 
 @media (max-width: 700px) {
   .messenger-container {
-    height: calc(100vh - 130px);
+    height: calc(100vh - 40px);
   }
 }
 

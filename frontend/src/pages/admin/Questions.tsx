@@ -5,9 +5,6 @@ export default function AdminMessages() {
   const { t } = useTranslation();
   return (
     <div>
-      <div className="page-header">
-        <h1>{t("adminMessages.title")}</h1>
-      </div>
       <Messenger emptyContactsLabel={t("adminMessages.emptyContacts")} />
     </div>
   );

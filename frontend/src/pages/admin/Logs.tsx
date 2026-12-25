@@ -15,10 +15,6 @@ export default function AdminLogs() {
 
   return (
     <div>
-      <div className="page-header">
-        <h1>{t("adminLogs.title")}</h1>
-      </div>
-
       {logs.length === 0 ? (
         <p className="empty-state">{t("adminLogs.noLogs")}</p>
       ) : (

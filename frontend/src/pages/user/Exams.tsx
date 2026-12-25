@@ -41,10 +41,6 @@ export default function UserExams() {
 
   return (
     <div>
-      <div className="page-header">
-        <h1>{t("userExams.title")}</h1>
-      </div>
-
       {exams.length === 0 ? (
         <p className="empty-state">{t("userExams.noExams")}</p>
       ) : (

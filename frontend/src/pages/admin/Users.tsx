@@ -123,8 +123,7 @@ export default function AdminUsers() {
 
   return (
     <div>
-      <div className="page-header">
-        <h1>{t("adminUsers.title")}</h1>
+      <div className="page-header" style={{ justifyContent: "flex-end" }}>
         <button className="btn btn-primary" onClick={() => setShowForm((v) => !v)}>
           {showForm ? t("common.cancel") : t("adminUsers.newUser")}
         </button>

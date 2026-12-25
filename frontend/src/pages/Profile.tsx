@@ -211,10 +211,6 @@ export default function Profile() {
 
   return (
     <div>
-      <div className="page-header">
-        <h1>{t("profile.title")}</h1>
-      </div>
-
       <div className="list-actions" style={{ marginBottom: 20 }}>
         <button
           type="button"

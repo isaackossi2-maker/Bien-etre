@@ -219,10 +219,6 @@ export default function Bible() {
 
   return (
     <div>
-      <div className="page-header">
-        <h1>{t("bible.title")}</h1>
-      </div>
-
       <DocumentLibrary editable={user?.role === "ADMIN"} />
 
       <div className="card" style={{ marginBottom: 20 }}>
@@ -331,7 +327,7 @@ export default function Bible() {
       )}
 
       {!error && (
-        <div className="card">
+        <div>
           {!data ? (
             <p className="empty-state">{t("bible.loadingText")}</p>
           ) : (

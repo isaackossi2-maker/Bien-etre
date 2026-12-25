@@ -2,8 +2,8 @@ import { FormEvent, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { api } from "../../api/client";
-import { Exam, Question, QuestionType } from "../../types";
-import { useTranslatedText, useTranslatedTexts } from "../../i18n/useTranslatedContent";
+import { Question, QuestionType } from "../../types";
+import { useTranslatedTexts } from "../../i18n/useTranslatedContent";
 
 interface AnswerDraft {
   text: string;
@@ -18,7 +18,6 @@ const emptyAnswers = (): AnswerDraft[] => [
 export default function AdminExamQuestions() {
   const { t } = useTranslation();
   const { id: examId } = useParams<{ id: string }>();
-  const [exam, setExam] = useState<Exam | null>(null);
   const [questions, setQuestions] = useState<Question[]>([]);
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -26,13 +25,11 @@ export default function AdminExamQuestions() {
   const [type, setType] = useState<QuestionType>("SINGLE");
   const [answers, setAnswers] = useState<AnswerDraft[]>(emptyAnswers());
   const [error, setError] = useState<string | null>(null);
-  const examTitle = useTranslatedText(exam?.title);
   const questionTexts = useTranslatedTexts(questions.map((q) => q.text));
   const answerTexts = useTranslatedTexts(questions.flatMap((q) => q.answers.map((a) => a.text)));
 
   function load() {
     if (!examId) return;
-    api.get<Exam>(`/exams/${examId}`).then((res) => setExam(res.data));
     api.get<Question[]>(`/questions?examId=${examId}`).then((res) => setQuestions(res.data));
   }
 
@@ -126,12 +123,9 @@ export default function AdminExamQuestions() {
   return (
     <div>
       <div className="page-header">
-        <div>
-          <Link to="/admin/exams" style={{ fontSize: "0.85rem", color: "var(--text-muted)" }}>
-            {t("adminExamQuestions.backToExams")}
-          </Link>
-          <h1 style={{ marginTop: 4 }}>{t("adminExamQuestions.title", { examTitle })}</h1>
-        </div>
+        <Link to="/admin/exams" style={{ fontSize: "0.85rem", color: "var(--text-muted)" }}>
+          {t("adminExamQuestions.backToExams")}
+        </Link>
         <button className="btn btn-primary" onClick={() => (showForm ? setShowForm(false) : startCreate())}>
           {showForm ? t("common.cancel") : t("adminExamQuestions.newQuestion")}
         </button>

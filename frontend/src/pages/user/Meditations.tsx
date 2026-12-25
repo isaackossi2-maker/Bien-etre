@@ -21,10 +21,6 @@ export default function UserMeditations() {
 
   return (
     <div>
-      <div className="page-header">
-        <h1>{t("userMeditations.title")}</h1>
-      </div>
-
       <DailyVerseCard />
 
       {meditations.length === 0 ? (

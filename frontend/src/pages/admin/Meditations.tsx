@@ -52,8 +52,7 @@ export default function AdminMeditations() {
 
   return (
     <div>
-      <div className="page-header">
-        <h1>{t("adminMeditations.title")}</h1>
+      <div className="page-header" style={{ justifyContent: "flex-end" }}>
         <button className="btn btn-primary" onClick={() => setShowForm((v) => !v)}>
           {showForm ? t("common.cancel") : t("adminMeditations.newMeditation")}
         </button>
