@@ -28,13 +28,17 @@ export async function subscribeToPush(): Promise<void> {
   if (!data.key) throw new Error("not-configured");
 
   const registration = await navigator.serviceWorker.ready;
-  let subscription = await registration.pushManager.getSubscription();
-  if (!subscription) {
-    subscription = await registration.pushManager.subscribe({
-      userVisibleOnly: true,
-      applicationServerKey: urlBase64ToUint8Array(data.key) as BufferSource,
-    });
+  // On force systématiquement une désinscription avant de se réabonner : un abonnement existant
+  // (même invalide, p. ex. lié à une ancienne clé VAPID) serait sinon simplement renvoyé tel quel,
+  // sans jamais être recréé avec la clé actuelle.
+  const existing = await registration.pushManager.getSubscription();
+  if (existing) {
+    await existing.unsubscribe().catch(() => {});
   }
+  const subscription = await registration.pushManager.subscribe({
+    userVisibleOnly: true,
+    applicationServerKey: urlBase64ToUint8Array(data.key) as BufferSource,
+  });
 
   await api.post("/push/subscribe", subscription.toJSON());
 }
